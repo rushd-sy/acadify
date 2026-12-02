@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter } from '@nestjs/common';
 import {
   DuplicateExamSectionError,
   ExamDomainError,
+  ExamSectionNotFoundError,
 } from '../domain/exam.errors';
 import type { Response } from 'express';
 
@@ -15,6 +16,14 @@ export class ExamDomainExceptionFilter implements ExceptionFilter<ExamDomainErro
         statusCode: 409,
         message: exception.message,
         error: 'Conflict',
+      });
+      return;
+    }
+    if (exception instanceof ExamSectionNotFoundError) {
+      response.status(404).json({
+        statusCode: 404,
+        message: exception.message,
+        error: 'Not Found',
       });
       return;
     }

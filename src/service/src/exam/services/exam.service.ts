@@ -168,4 +168,30 @@ export class ExamService {
 
     return this.examSectionMapper.toDtoList(assignedSections);
   }
+
+  async removeSectionFromExam(
+    examId: number,
+    sectionId: number,
+    actionById: number,
+  ): Promise<void> {
+    const exam = await this.repository.findByIdWithSections(examId);
+
+    if (!exam) {
+      throw new NotFoundException(`Exam with ID: ${examId} not found`);
+    }
+
+    exam.removeSection(sectionId);
+
+    const isRemoved = await this.repository.removeSectionFromExam(
+      examId,
+      sectionId,
+      actionById,
+    );
+
+    if (!isRemoved) {
+      throw new NotFoundException(
+        `Section with ID: ${sectionId} is not assigned to exam with ID: ${examId}`,
+      );
+    }
+  }
 }

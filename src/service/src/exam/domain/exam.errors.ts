@@ -25,3 +25,11 @@ export class DuplicateExamSectionError extends ExamDomainError {
     );
   }
 }
+
+export class ExamSectionNotFoundError extends ExamDomainError {
+  constructor(examId: number, sectionId: number) {
+    super(
+      `Section with ID ${sectionId} is not assigned to exam with ID ${examId}.`,
+    );
+  }
+}

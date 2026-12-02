@@ -149,12 +149,35 @@ export class ExamRepository {
         const createdSections: ExamSectionWithSection[] = [];
 
         for (const section of sections) {
-          const createdSection = await tx.examSection.create({
-            data: this.examSectionMapper.toPersistence(section),
-            include: {
-              section: true,
+          const archivedSection = await tx.examSection.findFirst({
+            where: {
+              examId: section.examId,
+              sectionId: section.sectionId,
+              archivedAt: { not: null },
             },
           });
+
+          const createdSection = archivedSection
+            ? await tx.examSection.update({
+                where: { id: archivedSection.id },
+                data: {
+                  startAt: section.startAt,
+                  duration: section.duration,
+                  createdBy: section.createdBy,
+                  createdAt: section.createdAt,
+                  updatedBy: section.createdBy,
+                  archivedAt: null,
+                },
+                include: {
+                  section: true,
+                },
+              })
+            : await tx.examSection.create({
+                data: this.examSectionMapper.toPersistence(section),
+                include: {
+                  section: true,
+                },
+              });
 
           createdSections.push(createdSection);
         }
@@ -197,5 +220,25 @@ export class ExamRepository {
     return examSections.map((examSection) =>
       this.examSectionMapper.toDomain(examSection),
     );
+  }
+
+  async removeSectionFromExam(
+    examId: number,
+    sectionId: number,
+    actionById: number,
+  ): Promise<boolean> {
+    const result = await this.prisma.examSection.updateMany({
+      where: {
+        examId,
+        sectionId,
+        archivedAt: null,
+      },
+      data: {
+        archivedAt: new Date(),
+        updatedBy: actionById,
+      },
+    });
+
+    return result.count > 0;
   }
 }
