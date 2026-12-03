@@ -149,35 +149,24 @@ export class ExamRepository {
         const createdSections: ExamSectionWithSection[] = [];
 
         for (const section of sections) {
-          const archivedSection = await tx.examSection.findFirst({
+          const createdSection = await tx.examSection.upsert({
             where: {
-              examId: section.examId,
-              sectionId: section.sectionId,
-              archivedAt: { not: null },
+              examId_sectionId: {
+                examId: section.examId,
+                sectionId: section.sectionId,
+              },
+            },
+            update: {
+              startAt: section.startAt,
+              duration: section.duration,
+              updatedBy: section.createdBy,
+              archivedAt: null,
+            },
+            create: this.examSectionMapper.toPersistence(section),
+            include: {
+              section: true,
             },
           });
-
-          const createdSection = archivedSection
-            ? await tx.examSection.update({
-                where: { id: archivedSection.id },
-                data: {
-                  startAt: section.startAt,
-                  duration: section.duration,
-                  createdBy: section.createdBy,
-                  createdAt: section.createdAt,
-                  updatedBy: section.createdBy,
-                  archivedAt: null,
-                },
-                include: {
-                  section: true,
-                },
-              })
-            : await tx.examSection.create({
-                data: this.examSectionMapper.toPersistence(section),
-                include: {
-                  section: true,
-                },
-              });
 
           createdSections.push(createdSection);
         }

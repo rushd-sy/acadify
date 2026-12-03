@@ -1,4 +1,4 @@
-import { TraceableDomain } from '../../utils/traceable.domain';
+import { TraceableDomain } from 'src/utils/traceable.domain';
 import { InvalidExamSectionDurationError } from './exam.errors';
 
 export class ExamSection extends TraceableDomain {

@@ -1,9 +1,8 @@
 import {
   DuplicateExamSectionError,
-  ExamSectionNotFoundError,
   InvalidExamScoreRangeError,
 } from './exam.errors';
-import { TraceableDomain } from '../../utils/traceable.domain';
+import { TraceableDomain } from 'src/utils/traceable.domain';
 import { ExamSection } from './exam-section.entity';
 
 export class ExamDomain extends TraceableDomain {
@@ -106,19 +105,5 @@ export class ExamDomain extends TraceableDomain {
     }
 
     this.examSections.push(...sections);
-  }
-
-  removeSection(sectionId: number): void {
-    const isAssigned = this.examSections.some(
-      (section) => section.sectionId === sectionId,
-    );
-
-    if (!isAssigned) {
-      throw new ExamSectionNotFoundError(this.id, sectionId);
-    }
-
-    this.examSections = this.examSections.filter(
-      (section) => section.sectionId !== sectionId,
-    );
   }
 }
