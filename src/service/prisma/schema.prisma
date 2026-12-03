@@ -10,7 +10,9 @@ datasource db {
 model Student {
   userId Int  @id
   user   User @relation(fields: [userId], references: [id])
+
   studentSections StudentSection[]
+  examStudentMarks ExamStudentMark[]
 
   createdAt      DateTime @default(now())
   createdBy      Int
@@ -158,6 +160,8 @@ model ExamSection {
   startAt DateTime
   duration Int
 
+  examSectionMarks ExamStudentMark[]
+
   exam Exam @relation(fields: [examId], references: [id])
   section Section @relation(fields: [sectionId], references: [id])
 
@@ -169,4 +173,22 @@ model ExamSection {
 
   @@unique([examId, sectionId])
   @@index([sectionId])
+}
+
+model ExamStudentMark {
+  id Int @id @default(autoincrement())
+  examSectionId Int
+  studentId Int
+  mark Float
+
+  examSection ExamSection @relation(fields: [examSectionId], references: [id])
+  student Student @relation(fields: [studentId], references: [userId])
+
+  createdAt      DateTime @default(now())
+  createdBy      Int
+  updatedAt      DateTime?  @updatedAt
+  updatedBy      Int?
+  archivedAt     DateTime?
+
+  @@unique([examSectionId, studentId])
 }
