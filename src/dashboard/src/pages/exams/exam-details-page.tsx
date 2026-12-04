@@ -46,6 +46,17 @@ export default function ExamDetailsPage() {
     'Failed to delete the exam. Please try again later.',
   );
 
+  const {
+    itemToDelete: sectionToDelete,
+    isDeleting: isRemovingSection,
+    deleteError: removeSectionError,
+    openDeleteModal: openRemoveSectionModal,
+    closeDeleteModal: closeRemoveSectionModal,
+    handleDelete: handleRemoveSection,
+  } = useDeleteModal<ExamSectionDto>(
+    'Failed to remove the section from this exam. Please try again later.',
+  );
+
   useEffect(() => {
     let isMounted = true;
 
@@ -102,6 +113,19 @@ export default function ExamDetailsPage() {
     await handleDelete(
       () => examService.deleteExamById(exam.id),
       () => navigate('/exams'),
+    );
+  };
+
+  const handleConfirmRemoveSection = async () => {
+    if (!examId) return;
+    await handleRemoveSection(
+      (sectionToRemove) =>
+        examService.removeSectionFromExam(examId, sectionToRemove.sectionId),
+      (removedSection) => {
+        setAssignedSections((prev) =>
+          prev.filter((s) => s.sectionId !== removedSection.sectionId),
+        );
+      },
     );
   };
 
@@ -323,7 +347,11 @@ export default function ExamDetailsPage() {
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {displayedSections.map((sec) => (
-                <ExamSectionCard key={sec.id} section={sec} />
+                <ExamSectionCard
+                  key={sec.id}
+                  section={sec}
+                  onDelete={openRemoveSectionModal}
+                />
               ))}
             </div>
           )}
@@ -343,6 +371,25 @@ export default function ExamDetailsPage() {
         onClose={closeDeleteModal}
         isLoading={isDeleting}
         error={deleteError}
+      />
+
+      <DeleteModal
+        open={sectionToDelete !== null}
+        title="Remove Assigned Section"
+        message={
+          <>
+            Are you sure you want to remove{' '}
+            <span className="font-semibold">
+              {sectionToDelete?.sectionName ??
+                `Section #${sectionToDelete?.sectionId}`}
+            </span>{' '}
+            from <span className="font-semibold">{exam.title}</span>?
+          </>
+        }
+        onConfirm={handleConfirmRemoveSection}
+        onClose={closeRemoveSectionModal}
+        isLoading={isRemovingSection}
+        error={removeSectionError}
       />
 
       <ExamModal
