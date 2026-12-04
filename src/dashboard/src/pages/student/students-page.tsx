@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import DeleteModal from '@/components/ui/delete-modal';
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { Avatar } from '@/components/ui/avatar';
 import { RowActionsMenu } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import StudentModal from '@/components/student/student-modal';
@@ -82,9 +83,13 @@ export default function StudentsPage() {
       id: 'name',
       header: 'Name',
       cell: (student) => (
-        <span className="font-medium">
-          {student.firstName} {student.lastName}
-        </span>
+        <div className="flex items-center gap-3">
+          <Avatar firstName={student.firstName} lastName={student.lastName} />
+
+          <span className="font-medium">
+            {student.firstName} {student.lastName}
+          </span>
+        </div>
       ),
     },
     {
