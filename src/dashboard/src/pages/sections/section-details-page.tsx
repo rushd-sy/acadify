@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { Avatar } from '@/components/ui/avatar';
 import { RowActionsMenu } from '@/components/ui/dropdown-menu';
 import SectionModal from '@/components/section/section-modal';
 import { sectionService } from '@/services/section.service';
@@ -17,19 +18,6 @@ type SectionStudent = NonNullable<SectionDto['students']>[number];
 
 const getStudentNumber = (student: SectionStudent) =>
   `202300${student.studentId}`;
-
-const getAvatarStyle = (name?: string) => {
-  const styles = [
-    'bg-[var(--brand-sand)] text-[var(--brand-graphite)]',
-    'bg-[var(--brand-terracotta)] text-white',
-    'bg-[var(--brand-paper)] text-[var(--brand-deep-stone)] border border-[var(--brand-sand)]',
-    'bg-[var(--brand-graphite)] text-white',
-    'bg-[var(--brand-deep-stone)] text-white',
-    'bg-white text-[var(--brand-terracotta)] border border-[var(--brand-sand)]',
-  ];
-
-  return styles[(name?.length ?? 0) % styles.length];
-};
 
 export default function SectionDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -111,24 +99,18 @@ export default function SectionDetailsPage() {
     {
       id: 'name',
       header: 'Teacher',
-      cell: (teacher) => {
-        const initials =
-          `${teacher.teacherFirstName?.[0] ?? ''}${teacher.teacherLastName?.[0] ?? ''}`.toUpperCase();
+      cell: (teacher) => (
+        <div className="flex items-center gap-3">
+          <Avatar
+            firstName={teacher.teacherFirstName}
+            lastName={teacher.teacherLastName}
+          />
 
-        return (
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${getAvatarStyle(teacher.teacherFirstName)}`}
-            >
-              {initials}
-            </div>
-
-            <span className="font-medium text-foreground">
-              {teacher.teacherFirstName} {teacher.teacherLastName}
-            </span>
-          </div>
-        );
-      },
+          <span className="font-medium text-foreground">
+            {teacher.teacherFirstName} {teacher.teacherLastName}
+          </span>
+        </div>
+      ),
     },
   ];
 
@@ -137,9 +119,16 @@ export default function SectionDetailsPage() {
       id: 'name',
       header: 'Name',
       cell: (student) => (
-        <span className="font-medium">
-          {student.studentFirstName} {student.studentLastName}
-        </span>
+        <div className="flex items-center gap-3">
+          <Avatar
+            firstName={student.studentFirstName}
+            lastName={student.studentLastName}
+          />
+
+          <span className="font-medium">
+            {student.studentFirstName} {student.studentLastName}
+          </span>
+        </div>
       ),
     },
     {
