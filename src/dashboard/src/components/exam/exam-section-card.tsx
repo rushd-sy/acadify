@@ -67,11 +67,7 @@ export function ExamSectionCard({ section, onDelete }: ExamSectionCardProps) {
       </div>
 
       <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => onDelete(section)}
-        >
+        <Button type="button" variant="ghost" onClick={() => onDelete(section)}>
           <Trash2 className="size-3" />
           Delete
         </Button>
