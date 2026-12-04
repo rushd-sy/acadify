@@ -10,26 +10,28 @@ datasource db {
 model Student {
   userId Int  @id
   user   User @relation(fields: [userId], references: [id])
-  studentSections StudentSection[]
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  studentSections  StudentSection[]
+  examStudentMarks ExamStudentMark[]
+
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
 model Teacher {
-  userId Int @id
-  degree String
-  user User @relation(fields: [userId], references: [id])
+  userId                    Int                        @id
+  degree                    String
+  user                      User                       @relation(fields: [userId], references: [id])
   sectionCurriculumTeachers SectionCurriculumTeacher[]
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
 model User {
@@ -42,11 +44,11 @@ model User {
   student        Student?
   teacher        Teacher?
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
 model Grade {
@@ -54,24 +56,24 @@ model Grade {
   name     String
   sections Section[]
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
 model Curriculum {
-  id          Int     @id @default(autoincrement())
-  name        String
-  description String?
+  id                        Int                        @id @default(autoincrement())
+  name                      String
+  description               String?
   sectionCurriculumTeachers SectionCurriculumTeacher[]
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
 model Section {
@@ -80,93 +82,110 @@ model Section {
   academicYear String
   gradeId      Int
 
-  grade                       Grade  @relation(fields: [gradeId], references: [id])
-  sectionCurriculumTeachers   SectionCurriculumTeacher[]
-  studentSections             StudentSection[]
-  examSections                ExamSection[]
+  grade                     Grade                      @relation(fields: [gradeId], references: [id])
+  sectionCurriculumTeachers SectionCurriculumTeacher[]
+  studentSections           StudentSection[]
+  examSections              ExamSection[]
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
-
 model Exam {
-  id       Int      @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
   examTemplateId Int?
   title          String
   date           DateTime
   curriculumId   Int?
-  documentUrl        String?
+  documentUrl    String?
   minScore       Float
   maxScore       Float
 
-  examSections   ExamSection[]
+  examSections ExamSection[]
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
-
 
 model SectionCurriculumTeacher {
-  id Int @id @default(autoincrement())
-  userId Int 
-  curriculumId Int 
-  sectionId Int
+  id           Int @id @default(autoincrement())
+  userId       Int
+  curriculumId Int
+  sectionId    Int
 
-  teacher Teacher @relation(fields: [userId], references: [userId])
+  teacher    Teacher    @relation(fields: [userId], references: [userId])
   curriculum Curriculum @relation(fields: [curriculumId], references: [id])
-  section Section @relation(fields: [sectionId], references: [id])
+  section    Section    @relation(fields: [sectionId], references: [id])
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 }
 
-
-
 model StudentSection {
-  id Int @id @default(autoincrement())
-  studentId Int 
-  sectionId Int 
-  startDate DateTime @default(now())
-  endDate DateTime?
+  id        Int       @id @default(autoincrement())
+  studentId Int
+  sectionId Int
+  startDate DateTime  @default(now())
+  endDate   DateTime?
 
   student Student @relation(fields: [studentId], references: [userId])
   section Section @relation(fields: [sectionId], references: [id])
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 
   @@unique([studentId, sectionId])
 }
 
 model ExamSection {
-  id Int @id @default(autoincrement())
-  examId Int
+  id        Int      @id @default(autoincrement())
+  examId    Int
   sectionId Int
-  startAt DateTime
-  duration Int
+  startAt   DateTime
+  duration  Int
 
-  exam Exam @relation(fields: [examId], references: [id])
+  examStudentMarks ExamStudentMark[]
+
+  exam    Exam    @relation(fields: [examId], references: [id])
   section Section @relation(fields: [sectionId], references: [id])
 
-  createdAt      DateTime @default(now())
-  createdBy      Int
-  updatedAt      DateTime?  @updatedAt
-  updatedBy      Int?
-  archivedAt     DateTime?  
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
 
   @@unique([examId, sectionId])
   @@index([sectionId])
+}
+
+model ExamStudentMark {
+  id            Int     @id @default(autoincrement())
+  examSectionId Int
+  studentId     Int
+  mark          Decimal @db.Decimal(5, 2)
+
+  examSection ExamSection @relation(fields: [examSectionId], references: [id])
+  student     Student     @relation(fields: [studentId], references: [userId])
+
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
+
+  @@index([examSectionId])
+  @@index([studentId])
 }
