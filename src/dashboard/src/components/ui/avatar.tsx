@@ -3,7 +3,6 @@ import { cn } from '@/lib/utils';
 type AvatarProps = {
   firstName?: string | null;
   lastName?: string | null;
-  imageUrl?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 };
@@ -26,12 +25,11 @@ const avatarSizes = {
 export function Avatar({
   firstName,
   lastName,
-  imageUrl,
   size = 'md',
   className,
 }: AvatarProps) {
   const initials =
-    `${firstName?.[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase() || '?';
+    `${firstName?.[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase();
 
   const avatarStyle =
     avatarStyles[(firstName?.length ?? 0) % avatarStyles.length];
@@ -46,18 +44,7 @@ export function Avatar({
         className,
       )}
     >
-      <span>{initials}</span>
-
-      {imageUrl && (
-        <img
-          src={imageUrl}
-          alt=""
-          className="absolute inset-0 h-full w-full rounded-full object-cover"
-          onError={(event) => {
-            event.currentTarget.style.display = 'none';
-          }}
-        />
-      )}
+      {initials}
     </div>
   );
 }
