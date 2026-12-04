@@ -15,6 +15,7 @@ import {
 } from 'dtos';
 import { ExamSectionMapper } from '../mappers/exam-section.mapper';
 import { SectionRepository } from '../../section/data/section.repository';
+import { ExamSectionNotFoundError } from '../domain/exam.errors';
 
 @Injectable()
 export class ExamService {
@@ -167,5 +168,27 @@ export class ExamService {
       await this.repository.findAssignedSectionsByExamId(examId);
 
     return this.examSectionMapper.toDtoList(assignedSections);
+  }
+
+  async removeSectionFromExam(
+    examId: number,
+    sectionId: number,
+    actionById: number,
+  ): Promise<void> {
+    const exam = await this.repository.findById(examId);
+
+    if (!exam) {
+      throw new NotFoundException(`Exam with ID: ${examId} not found`);
+    }
+
+    const isRemoved = await this.repository.removeSectionFromExam(
+      examId,
+      sectionId,
+      actionById,
+    );
+
+    if (!isRemoved) {
+      throw new ExamSectionNotFoundError(examId, sectionId);
+    }
   }
 }

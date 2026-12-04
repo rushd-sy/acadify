@@ -149,8 +149,20 @@ export class ExamRepository {
         const createdSections: ExamSectionWithSection[] = [];
 
         for (const section of sections) {
-          const createdSection = await tx.examSection.create({
-            data: this.examSectionMapper.toPersistence(section),
+          const createdSection = await tx.examSection.upsert({
+            where: {
+              examId_sectionId: {
+                examId: section.examId,
+                sectionId: section.sectionId,
+              },
+            },
+            update: {
+              startAt: section.startAt,
+              duration: section.duration,
+              updatedBy: section.createdBy,
+              archivedAt: null,
+            },
+            create: this.examSectionMapper.toPersistence(section),
             include: {
               section: true,
             },
@@ -197,5 +209,25 @@ export class ExamRepository {
     return examSections.map((examSection) =>
       this.examSectionMapper.toDomain(examSection),
     );
+  }
+
+  async removeSectionFromExam(
+    examId: number,
+    sectionId: number,
+    actionById: number,
+  ): Promise<boolean> {
+    const result = await this.prisma.examSection.updateMany({
+      where: {
+        examId,
+        sectionId,
+        archivedAt: null,
+      },
+      data: {
+        archivedAt: new Date(),
+        updatedBy: actionById,
+      },
+    });
+
+    return result.count > 0;
   }
 }

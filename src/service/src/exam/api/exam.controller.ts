@@ -9,6 +9,8 @@ import {
   Body,
   UseGuards,
   Req,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ExamService } from '../services/exam.service';
 import {
@@ -78,5 +80,15 @@ export class ExamController {
     @Req() req: AuthenticatedRequest,
   ): Promise<ExamSectionDto[]> {
     return this.service.assignSections(id, assignSectionsDto, req.user.id);
+  }
+
+  @Delete(':examId/sections/:sectionId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeSectionFromExam(
+    @Param('examId', ParseIntPipe) examId: number,
+    @Param('sectionId', ParseIntPipe) sectionId: number,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.service.removeSectionFromExam(examId, sectionId, req.user.id);
   }
 }
