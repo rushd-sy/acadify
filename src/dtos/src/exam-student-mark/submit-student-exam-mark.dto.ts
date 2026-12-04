@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsNumber, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, Max, Min } from 'class-validator';
 export class SubmitStudentExamMarkDto {
   @IsNotEmpty()
   @IsInt()
@@ -9,7 +9,8 @@ export class SubmitStudentExamMarkDto {
   studentId!: number;
 
   @IsNotEmpty()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
   @Min(0)
+  @Max(999.99)
   mark!: number;
 }
