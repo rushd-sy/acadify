@@ -5,6 +5,7 @@ import {
   Home,
   Layers3,
   LogOut,
+  MessageSquare,
   Users,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
@@ -20,6 +21,11 @@ const NAVBAR_ELEMENTS = [
   { name: 'Sections', path: '/sections', icon: Layers3 },
   { name: 'Grades', path: '/grades', icon: BookOpen },
   { name: 'Exams', path: '/exams', icon: FileText },
+  {
+    name: 'Teacher Feedback',
+    path: '/teacher-feedback',
+    icon: MessageSquare,
+  },
 ];
 
 export default function LeftNavbar() {
