@@ -1,15 +1,20 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { ClipboardList, ExternalLink, Trash2 } from 'lucide-react';
 import type { ExamSectionDto } from 'dtos';
 import { Button } from '@/components/ui/button';
 import { getSectionStatus } from '@/utils/exam-status.util';
 
 type ExamSectionCardProps = {
   section: ExamSectionDto;
+  onAddMarks: (section: ExamSectionDto) => void;
   onDelete: (section: ExamSectionDto) => void;
 };
 
-export function ExamSectionCard({ section, onDelete }: ExamSectionCardProps) {
+export function ExamSectionCard({
+  section,
+  onAddMarks,
+  onDelete,
+}: ExamSectionCardProps) {
   const status = getSectionStatus(section.startAt, section.duration);
   const startDate = new Date(section.startAt);
 
@@ -66,15 +71,26 @@ export function ExamSectionCard({ section, onDelete }: ExamSectionCardProps) {
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => onDelete(section)}
-        >
-          <Trash2 className="size-3" />
-          Delete
-        </Button>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="default"
+            onClick={() => onAddMarks(section)}
+          >
+            <ClipboardList className="size-3.5" />
+            Add Marks
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onDelete(section)}
+          >
+            <Trash2 className="size-3" />
+            Delete
+          </Button>
+        </div>
 
         <Link
           to={`/sections/${section.sectionId}`}
