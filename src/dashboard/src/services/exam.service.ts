@@ -53,6 +53,13 @@ class ExamService {
 
     return response.data;
   }
+
+  async removeSectionFromExam(
+    examId: number,
+    sectionId: number,
+  ): Promise<void> {
+    await api.delete(`${this.baseUrl}/${examId}/sections/${sectionId}`);
+  }
 }
 
 export const examService = new ExamService();
