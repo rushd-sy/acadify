@@ -26,6 +26,7 @@ export class SectionRepository {
         },
       },
     });
+
     return section ? this.mapper.toDomain(section) : null;
   }
 
@@ -57,6 +58,7 @@ export class SectionRepository {
         },
       },
     });
+
     return sections.map((section) => this.mapper.toDomain(section));
   }
 
@@ -104,6 +106,158 @@ export class SectionRepository {
     });
   }
 
+  async studentExists(studentId: number): Promise<boolean> {
+    const student = await this.prisma.student.findFirst({
+      where: {
+        userId: studentId,
+        archivedAt: null,
+        user: { archivedAt: null },
+      },
+    });
+
+    return !!student;
+  }
+
+  async teacherExists(teacherId: number): Promise<boolean> {
+    const teacher = await this.prisma.teacher.findFirst({
+      where: {
+        userId: teacherId,
+        archivedAt: null,
+        user: { archivedAt: null },
+      },
+    });
+
+    return !!teacher;
+  }
+
+  async curriculumExists(curriculumId: number): Promise<boolean> {
+    const curriculum = await this.prisma.curriculum.findFirst({
+      where: {
+        id: curriculumId,
+        archivedAt: null,
+      },
+    });
+
+    return !!curriculum;
+  }
+
+  async isStudentAssigned(
+    sectionId: number,
+    studentId: number,
+  ): Promise<boolean> {
+    const assignment = await this.prisma.studentSection.findFirst({
+      where: {
+        sectionId,
+        studentId,
+        archivedAt: null,
+      },
+    });
+
+    return !!assignment;
+  }
+
+  async addStudentToSection(
+    sectionId: number,
+    studentId: number,
+    actionById: number,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const existingAssignment = await tx.studentSection.findUnique({
+        where: {
+          studentId_sectionId: {
+            studentId,
+            sectionId,
+          },
+        },
+      });
+
+      if (existingAssignment) {
+        await tx.studentSection.update({
+          where: {
+            id: existingAssignment.id,
+          },
+          data: {
+            startDate: new Date(),
+            endDate: null,
+            archivedAt: null,
+            updatedBy: actionById,
+          },
+        });
+
+        return;
+      }
+
+      await tx.studentSection.create({
+        data: {
+          studentId,
+          sectionId,
+          createdBy: actionById,
+        },
+      });
+    });
+  }
+
+  async removeStudentFromSection(
+    sectionId: number,
+    studentId: number,
+    actionById: number,
+  ): Promise<boolean> {
+    const now = new Date();
+
+    const result = await this.prisma.studentSection.updateMany({
+      where: {
+        sectionId,
+        studentId,
+        archivedAt: null,
+      },
+      data: {
+        archivedAt: now,
+        endDate: now,
+        updatedBy: actionById,
+      },
+    });
+
+    return result.count > 0;
+  }
+
+  async addTeacherAssignment(
+    sectionId: number,
+    teacherId: number,
+    curriculumId: number,
+    actionById: number,
+  ): Promise<void> {
+    await this.prisma.sectionCurriculumTeacher.create({
+      data: {
+        sectionId,
+        userId: teacherId,
+        curriculumId,
+        createdBy: actionById,
+      },
+    });
+  }
+
+  async removeTeacherAssignment(
+    sectionId: number,
+    teacherId: number,
+    curriculumId: number,
+    actionById: number,
+  ): Promise<boolean> {
+    const result = await this.prisma.sectionCurriculumTeacher.updateMany({
+      where: {
+        sectionId,
+        userId: teacherId,
+        curriculumId,
+        archivedAt: null,
+      },
+      data: {
+        archivedAt: new Date(),
+        updatedBy: actionById,
+      },
+    });
+
+    return result.count > 0;
+  }
+
   async existsByName(name: string, excludeId?: number): Promise<boolean> {
     const section = await this.prisma.section.findFirst({
       where: {
@@ -112,6 +266,7 @@ export class SectionRepository {
         archivedAt: null,
       },
     });
+
     return !!section;
   }
 
@@ -126,6 +281,7 @@ export class SectionRepository {
           section,
           actionById,
         );
+
         await this.upsertAssignments(tx, savedSectionId, section, actionById);
 
         const completeSection = await tx.section.findUnique({
@@ -166,16 +322,18 @@ export class SectionRepository {
           updatedBy: actionById,
         },
       });
+
       return updated.id;
-    } else {
-      const created = await tx.section.create({
-        data: {
-          ...sectionData,
-          createdBy: actionById,
-        },
-      });
-      return created.id;
     }
+
+    const created = await tx.section.create({
+      data: {
+        ...sectionData,
+        createdBy: actionById,
+      },
+    });
+
+    return created.id;
   }
 
   private async upsertAssignments(
@@ -187,9 +345,11 @@ export class SectionRepository {
     const newAssignments = section.sectionCurriculumTeachers.filter(
       (assignment) => assignment.id === null,
     );
+
     const existingAssignments = section.sectionCurriculumTeachers.filter(
       (assignment) => assignment.id !== null,
     );
+
     const existingAssignmentIds = existingAssignments.map(
       (assignment) => assignment.id as number,
     );
@@ -219,6 +379,7 @@ export class SectionRepository {
   private handlePrismaError(error, sectionName: string): void {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       const target = error.meta?.target as string[] | undefined;
+
       if (
         error.code === PRISMA_UNIQUE_CONSTRAINT_ERROR &&
         target?.includes('name')
@@ -231,6 +392,7 @@ export class SectionRepository {
   async deleteById(id: number, actionById: number): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
+
       const updatedSection = await tx.section.updateMany({
         where: {
           id,
