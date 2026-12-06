@@ -8,6 +8,8 @@ import CurriculumsPage from '@/pages/curriculums-page';
 import SectionsPage from '@/pages/sections/sections-page';
 import ExamsPage from '@/pages/exams/exams-page';
 import ExamDetailsPage from '@/pages/exams/exam-details-page';
+import TeacherFeedbackPage from '@/pages/teacher-feedback/teacher-feedback-page';
+import TeacherFeedbackDetailsPage from '@/pages/teacher-feedback/teacher-feedback-details-page';
 
 import ErrorPage from './pages/error-page';
 import SharedLayout from './layout/SharedLayout';
@@ -43,6 +45,12 @@ function App() {
           <Route path="/grades" element={<GradePage />} />
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/:id" element={<ExamDetailsPage />} />
+
+          <Route path="/teacher-feedback" element={<TeacherFeedbackPage />} />
+          <Route
+            path="/teacher-feedback/:id"
+            element={<TeacherFeedbackDetailsPage />}
+          />
         </Route>
 
         <Route path="/" element={<Navigate to="/login" replace />} />

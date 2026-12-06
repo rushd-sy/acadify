@@ -8,6 +8,7 @@ import { TeacherModule } from './teacher/teacher.module';
 import { SectionModule } from './section/section.module';
 import { ExamModule } from './exam/exam.module';
 import { StudentModule } from './student/student.module';
+import { TeacherFeedbackModule } from './teacher-feedback/teacher-feedback.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { StudentModule } from './student/student.module';
     TeacherModule,
     SectionModule,
     ExamModule,
+    TeacherFeedbackModule,
   ],
   controllers: [HealthCheckController],
   providers: [PrismaService],
