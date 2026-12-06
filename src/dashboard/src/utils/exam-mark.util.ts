@@ -1,5 +1,11 @@
 import type { ExamStudentMarkDto } from 'dtos';
 
+const MARK_FORMAT_REGEX = /^\d+(\.\d{1,2})?$/;
+
+export function isValidMarkFormat(rawValue: string): boolean {
+  return MARK_FORMAT_REGEX.test(rawValue.trim());
+}
+
 export function validateMarkInput(
   rawValue: string,
   maxScore: number,
@@ -9,22 +15,13 @@ export function validateMarkInput(
     return null;
   }
 
+  if (!isValidMarkFormat(trimmed)) {
+    return 'Enter a valid mark (up to 2 decimal places).';
+  }
+
   const numericValue = Number(trimmed);
-  if (!Number.isFinite(numericValue)) {
-    return 'Enter a valid number.';
-  }
-
-  if (numericValue < 0) {
-    return 'Mark cannot be negative.';
-  }
-
   if (numericValue > maxScore) {
     return `Mark cannot exceed ${maxScore}.`;
-  }
-
-  const decimalParts = trimmed.split('.');
-  if (decimalParts[1] && decimalParts[1].length > 2) {
-    return 'Up to 2 decimal places allowed.';
   }
 
   return null;
