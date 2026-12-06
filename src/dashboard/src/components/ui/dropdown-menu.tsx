@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 type ActionItem = {
   label: string;
   onSelect: () => void;
+  icon?: React.ReactNode;
   variant?: 'default' | 'destructive';
   disabled?: boolean;
 };
@@ -13,16 +14,24 @@ type ActionItem = {
 type RowActionsMenuProps = {
   items: ActionItem[];
   label?: string;
+  triggerClassName?: string;
 };
 
-export function RowActionsMenu({ items, label }: RowActionsMenuProps) {
+export function RowActionsMenu({
+  items,
+  label,
+  triggerClassName,
+}: RowActionsMenuProps) {
   return (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>
         <button
           type="button"
           aria-label={label ?? 'Open actions menu'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            triggerClassName,
+          )}
         >
           <MoreHorizontal className="h-5 w-5" />
         </button>
@@ -41,11 +50,12 @@ export function RowActionsMenu({ items, label }: RowActionsMenuProps) {
               disabled={item.disabled}
               onSelect={item.onSelect}
               className={cn(
-                'flex cursor-pointer items-center rounded-sm px-3 py-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+                'flex cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
                 item.variant === 'destructive' &&
                   'text-destructive focus:bg-destructive/10 focus:text-destructive',
               )}
             >
+              {item.icon}
               {item.label}
             </DropdownMenuPrimitive.Item>
           ))}

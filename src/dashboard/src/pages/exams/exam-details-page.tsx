@@ -15,6 +15,7 @@ import {
 import DeleteModal from '@/components/ui/delete-modal';
 import ExamModal from '@/components/exam/exam-modal';
 import { ExamSectionCard } from '@/components/exam/exam-section-card';
+import AddStudentsMarksModal from '@/components/exam/add-students-marks-modal';
 import { useNumericParam } from '@/hooks/use-numeric-param';
 import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { examService } from '@/services/exam.service';
@@ -34,6 +35,7 @@ export default function ExamDetailsPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [marksSection, setMarksSection] = useState<ExamSectionDto | null>(null);
 
   const {
     itemToDelete: examToDelete,
@@ -350,6 +352,7 @@ export default function ExamDetailsPage() {
                 <ExamSectionCard
                   key={sec.id}
                   section={sec}
+                  onAddMarks={setMarksSection}
                   onDelete={openRemoveSectionModal}
                 />
               ))}
@@ -404,6 +407,13 @@ export default function ExamDetailsPage() {
         examId={exam.id}
         onClose={() => setIsAssignModalOpen(false)}
         onAssignSuccess={handleAssignSuccess}
+      />
+
+      <AddStudentsMarksModal
+        open={marksSection !== null}
+        exam={exam}
+        examSection={marksSection}
+        onClose={() => setMarksSection(null)}
       />
     </div>
   );
