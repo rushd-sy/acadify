@@ -11,4 +11,3 @@ export * from './section-student/section-student.dto';
 export * from './exam-section';
 export * from './exam-student-mark';
 export * from './section-student';
-export * from './section-teacher';

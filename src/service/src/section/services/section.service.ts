@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { SectionRepository } from '../data/section.repository';
 import { SectionDtoMapper } from '../mappers/section.dto.mapper';
 import { SectionDomainMapper } from '../mappers/section.domain.mapper';
@@ -165,11 +166,24 @@ export class SectionService {
       );
     }
 
-    await this.repository.addStudentToSection(
-      sectionId,
-      data.studentId,
-      actionById,
-    );
+    try {
+      await this.repository.addStudentToSection(
+        sectionId,
+        data.studentId,
+        actionById,
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          `Student ${data.studentId} is already assigned to section ${sectionId}`,
+        );
+      }
+
+      throw error;
+    }
   }
 
   async removeStudentFromSection(
@@ -235,12 +249,29 @@ export class SectionService {
       throw error;
     }
 
-    await this.repository.addTeacherAssignment(
-      sectionId,
-      data.teacherId,
-      data.curriculumId,
-      actionById,
-    );
+    try {
+      await this.repository.addTeacherAssignment(
+        sectionId,
+        data.teacherId,
+        data.curriculumId,
+        actionById,
+      );
+    } catch (error) {
+      if (error instanceof DuplicateAssignmentError) {
+        throw new ConflictException(error.message);
+      }
+
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          `Teacher ${data.teacherId} is already assigned to curriculum ${data.curriculumId} in section ${sectionId}`,
+        );
+      }
+
+      throw error;
+    }
   }
 
   async removeTeacherFromSection(
@@ -259,7 +290,9 @@ export class SectionService {
       section.unassignTeacher(teacherId, curriculumId);
     } catch (error) {
       if (error instanceof AssignmentNotFoundError) {
-        throw new NotFoundException(error.message);
+        throw new NotFoundException(
+          `Assignment not found for teacher ${teacherId} and curriculum ${curriculumId}.`,
+        );
       }
 
       throw error;
@@ -274,7 +307,7 @@ export class SectionService {
 
     if (!isRemoved) {
       throw new NotFoundException(
-        `Teacher ${teacherId} is not assigned to curriculum ${curriculumId} in section ${sectionId}`,
+        `Assignment not found for teacher ${teacherId} and curriculum ${curriculumId}.`,
       );
     }
   }

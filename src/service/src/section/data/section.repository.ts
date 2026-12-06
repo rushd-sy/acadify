@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SectionDomain } from '../domain/section.domain';
 import { SectionPersistenceMapper } from '../mappers/section.persistence.mapper';
-import { SectionNameTakenError } from '../domain/section.errors';
-import { Prisma } from '@prisma/client';
+import {
+  DuplicateAssignmentError,
+  SectionNameTakenError,
+} from '../domain/section.errors';
 
 const PRISMA_UNIQUE_CONSTRAINT_ERROR = 'P2002';
 
@@ -226,14 +229,60 @@ export class SectionRepository {
     curriculumId: number,
     actionById: number,
   ): Promise<void> {
-    await this.prisma.sectionCurriculumTeacher.create({
-      data: {
-        sectionId,
-        userId: teacherId,
-        curriculumId,
-        createdBy: actionById,
+    await this.prisma.$transaction(
+      async (tx) => {
+        const activeAssignment = await tx.sectionCurriculumTeacher.findFirst({
+          where: {
+            sectionId,
+            userId: teacherId,
+            curriculumId,
+            archivedAt: null,
+          },
+        });
+
+        if (activeAssignment) {
+          throw new DuplicateAssignmentError(teacherId, curriculumId);
+        }
+
+        const archivedAssignment = await tx.sectionCurriculumTeacher.findFirst({
+          where: {
+            sectionId,
+            userId: teacherId,
+            curriculumId,
+            archivedAt: { not: null },
+          },
+          orderBy: {
+            id: 'desc',
+          },
+        });
+
+        if (archivedAssignment) {
+          await tx.sectionCurriculumTeacher.update({
+            where: {
+              id: archivedAssignment.id,
+            },
+            data: {
+              archivedAt: null,
+              updatedBy: actionById,
+            },
+          });
+
+          return;
+        }
+
+        await tx.sectionCurriculumTeacher.create({
+          data: {
+            sectionId,
+            userId: teacherId,
+            curriculumId,
+            createdBy: actionById,
+          },
+        });
       },
-    });
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      },
+    );
   }
 
   async removeTeacherAssignment(
