@@ -12,7 +12,13 @@ import {
 } from '@nestjs/common';
 
 import { SectionService } from '../services/section.service';
-import { CreateSectionDto, SectionDto, UpdateSectionDto } from 'dtos';
+import {
+  AddStudentToSectionDto,
+  AddTeacherToSectionDto,
+  CreateSectionDto,
+  SectionDto,
+  UpdateSectionDto,
+} from 'dtos';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../../auth/api/types/authenticated-request.type';
 
@@ -48,6 +54,60 @@ export class SectionController {
     return this.sectionService.updateSectionById(
       id,
       updateSection,
+      req.user.id,
+    );
+  }
+
+  @Post(':id/students')
+  addStudentToSection(
+    @Param('id', ParseIntPipe) sectionId: number,
+    @Body() data: AddStudentToSectionDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.sectionService.addStudentToSection(
+      sectionId,
+      data,
+      req.user.id,
+    );
+  }
+
+  @Delete(':id/students/:studentId')
+  removeStudentFromSection(
+    @Param('id', ParseIntPipe) sectionId: number,
+    @Param('studentId', ParseIntPipe) studentId: number,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.sectionService.removeStudentFromSection(
+      sectionId,
+      studentId,
+      req.user.id,
+    );
+  }
+
+  @Post(':id/teachers')
+  addTeacherToSection(
+    @Param('id', ParseIntPipe) sectionId: number,
+    @Body() data: AddTeacherToSectionDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.sectionService.addTeacherToSection(
+      sectionId,
+      data,
+      req.user.id,
+    );
+  }
+
+  @Delete(':id/teachers/:teacherId/:curriculumId')
+  removeTeacherFromSection(
+    @Param('id', ParseIntPipe) sectionId: number,
+    @Param('teacherId', ParseIntPipe) teacherId: number,
+    @Param('curriculumId', ParseIntPipe) curriculumId: number,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.sectionService.removeTeacherFromSection(
+      sectionId,
+      teacherId,
+      curriculumId,
       req.user.id,
     );
   }
