@@ -34,6 +34,7 @@ export class SectionDtoMapper {
       teacherId: data.userId,
       teacherFirstName: data.teacher.user.firstName,
       teacherLastName: data.teacher.user.lastName,
+      curriculumId: data.curriculumId,
       curriculumName: data.curriculum.name,
     };
   }
