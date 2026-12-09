@@ -323,6 +323,7 @@ const seed = async () => {
       id: 1,
       studentId: 11,
       generatedBy: 21,
+      curriculumId: 1,
       summary:
         'Shows strong analytical reasoning in algebra problem sets and participates actively in class discussions.',
       createdAt: new Date('2026-10-15T10:00:00.000Z'),
@@ -331,6 +332,7 @@ const seed = async () => {
       id: 2,
       studentId: 12,
       generatedBy: 22,
+      curriculumId: 2,
       summary:
         'Demonstrated steady improvement in mechanics lab reports; needs to review vector decomposition before the midterm.',
       createdAt: new Date('2026-10-18T14:30:00.000Z'),
@@ -339,6 +341,7 @@ const seed = async () => {
       id: 3,
       studentId: 13,
       generatedBy: 23,
+      curriculumId: 3,
       summary:
         'Consistently submits clean, well-structured solutions in programming assignments and helps peers debug edge cases.',
       createdAt: new Date('2026-10-22T09:15:00.000Z'),
@@ -347,8 +350,9 @@ const seed = async () => {
       id: 4,
       studentId: 11,
       generatedBy: 22,
+      curriculumId: null,
       summary:
-        'Excellent grasp of thermodynamics concepts; encouraged to attempt optional challenge problems.',
+        'Participates respectfully in class and supports classmates during group activities.',
       createdAt: new Date('2026-11-01T11:45:00.000Z'),
     },
   ];
@@ -359,6 +363,7 @@ const seed = async () => {
       update: {
         studentId: feedback.studentId,
         generatedBy: feedback.generatedBy,
+        curriculumId: feedback.curriculumId,
         summary: feedback.summary,
         createdAt: feedback.createdAt,
       },
