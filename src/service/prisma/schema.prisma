@@ -13,6 +13,7 @@ model Student {
 
   studentSections  StudentSection[]
   examStudentMarks ExamStudentMark[]
+  feedbacks        Feedback[]
 
   createdAt  DateTime  @default(now())
   createdBy  Int
@@ -43,6 +44,7 @@ model User {
   hashedPassword String
   student        Student?
   teacher        Teacher?
+  feedbacks      Feedback[]
 
   createdAt  DateTime  @default(now())
   createdBy  Int
@@ -188,4 +190,24 @@ model ExamStudentMark {
 
   @@index([examSectionId])
   @@index([studentId])
+}
+
+model Feedback {
+  id          Int    @id @default(autoincrement())
+  studentId   Int
+  generatedBy Int
+  summary     String
+
+  student         Student @relation(fields: [studentId], references: [userId])
+  generatedByUser User    @relation(fields: [generatedBy], references: [id])
+
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
+
+  @@index([studentId])
+  @@index([generatedBy])
+  @@index([createdAt])
 }

@@ -317,6 +317,58 @@ const seed = async () => {
     });
   }
 
+  console.log('Seeding Feedback...');
+  const feedbackData = [
+    {
+      id: 1,
+      studentId: 11,
+      generatedBy: 21,
+      summary:
+        'Shows strong analytical reasoning in algebra problem sets and participates actively in class discussions.',
+      createdAt: new Date('2026-10-15T10:00:00.000Z'),
+    },
+    {
+      id: 2,
+      studentId: 12,
+      generatedBy: 22,
+      summary:
+        'Demonstrated steady improvement in mechanics lab reports; needs to review vector decomposition before the midterm.',
+      createdAt: new Date('2026-10-18T14:30:00.000Z'),
+    },
+    {
+      id: 3,
+      studentId: 13,
+      generatedBy: 23,
+      summary:
+        'Consistently submits clean, well-structured solutions in programming assignments and helps peers debug edge cases.',
+      createdAt: new Date('2026-10-22T09:15:00.000Z'),
+    },
+    {
+      id: 4,
+      studentId: 11,
+      generatedBy: 22,
+      summary:
+        'Excellent grasp of thermodynamics concepts; encouraged to attempt optional challenge problems.',
+      createdAt: new Date('2026-11-01T11:45:00.000Z'),
+    },
+  ];
+
+  for (const feedback of feedbackData) {
+    await prisma.feedback.upsert({
+      where: { id: feedback.id },
+      update: {
+        studentId: feedback.studentId,
+        generatedBy: feedback.generatedBy,
+        summary: feedback.summary,
+        createdAt: feedback.createdAt,
+      },
+      create: {
+        ...feedback,
+        createdBy: feedback.generatedBy,
+      },
+    });
+  }
+
   const outputPath = path.join(process.cwd(), 'seeded-accounts.json');
   fs.writeFileSync(
     outputPath,
@@ -348,12 +400,16 @@ const seed = async () => {
   await prisma.$executeRawUnsafe(
     `SELECT setval('"SectionCurriculumTeacher_id_seq"', (SELECT MAX(id) FROM "SectionCurriculumTeacher"));`,
   );
+  await prisma.$executeRawUnsafe(
+    `SELECT setval('"Feedback_id_seq"', (SELECT MAX(id) FROM "Feedback"));`,
+  );
   console.log('✅ Sequences synchronized successfully.\n');
 };
 
 const clear = async () => {
   const prisma = new PrismaClient();
 
+  await prisma.feedback.deleteMany();
   await prisma.exam.deleteMany();
   await prisma.studentSection.deleteMany();
   await prisma.sectionCurriculumTeacher.deleteMany();
