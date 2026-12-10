@@ -4,6 +4,7 @@ import {
   ExamDomainError,
   ExamSectionNotFoundError,
   ExamSectionNotFoundByIdError,
+  ExamStudentMarksSaveConflictError,
 } from '../domain/exam.errors';
 import type { Response } from 'express';
 
@@ -13,7 +14,10 @@ export class ExamDomainExceptionFilter implements ExceptionFilter<ExamDomainErro
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
-    if (exception instanceof DuplicateExamSectionError) {
+    if (
+      exception instanceof DuplicateExamSectionError ||
+      exception instanceof ExamStudentMarksSaveConflictError
+    ) {
       response.status(409).json({
         statusCode: 409,
         message: exception.message,

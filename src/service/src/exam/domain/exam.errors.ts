@@ -71,3 +71,9 @@ export class InvalidExamStudentMarksRequestError extends ExamDomainError {
     super('All marks must belong to the same exam section.');
   }
 }
+
+export class ExamStudentMarksSaveConflictError extends ExamDomainError {
+  constructor() {
+    super('Marks could not be saved. Please retry.');
+  }
+}

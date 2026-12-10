@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { ExamStudentMark as ExamStudentMarkDomain } from '../domain/exam-student-mark.domain';
 import { ExamStudentMarkMapper } from '../mappers/exam-student-mark.mapper';
+import { ExamStudentMarksSaveConflictError } from '../domain/exam.errors';
 
 export type ExamSectionWithStudents = Prisma.ExamSectionGetPayload<{
   include: {
@@ -41,6 +42,8 @@ export class ExamStudentMarkRepository {
       where: {
         id: examSectionId,
         archivedAt: null,
+        exam: { archivedAt: null },
+        section: { archivedAt: null },
       },
       include: {
         exam: true,
@@ -57,6 +60,7 @@ export class ExamStudentMarkRepository {
     const studentSections = await this.prisma.studentSection.findMany({
       where: {
         sectionId: examSection.sectionId,
+        archivedAt: null,
         startDate: {
           lte: examDate,
         },
@@ -124,7 +128,7 @@ export class ExamStudentMarkRepository {
       `;
 
         if (!savedMark) {
-          throw new Error('Failed to save exam student mark');
+          throw new ExamStudentMarksSaveConflictError();
         }
 
         savedMarks.push(savedMark);
