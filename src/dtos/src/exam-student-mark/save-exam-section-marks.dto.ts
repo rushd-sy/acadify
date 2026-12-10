@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   ArrayUnique,
+  ArrayMaxSize,
   IsArray,
   IsInt,
   IsNotEmpty,
@@ -27,6 +28,7 @@ export class StudentExamMarkItemDto {
 export class SaveExamSectionMarksDto {
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayMaxSize(40)
   @ArrayUnique((item: StudentExamMarkItemDto) => item.studentId)
   @ValidateNested({ each: true })
   @Type(() => StudentExamMarkItemDto)

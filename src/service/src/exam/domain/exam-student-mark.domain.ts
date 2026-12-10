@@ -44,7 +44,7 @@ export class ExamStudentMark extends TraceableDomain {
     if (
       !Number.isFinite(mark) ||
       mark < 0 ||
-      Math.round(mark * 100) !== mark * 100
+      Number(mark.toFixed(2)) !== mark
     ) {
       throw new InvalidExamStudentMarkError(mark);
     }

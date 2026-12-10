@@ -69,14 +69,32 @@ export class ExamStudentMarkService {
       throw new ExamStudentMarkExceedsMaxScoreError(invalidMark.mark, maxScore);
     }
 
-    const domainMarks = dto.marks.map((mark) =>
-      ExamStudentMarkDomain.create({
+    const existingMarks = new Map(
+      examSection.section.studentSections.flatMap((studentSection) =>
+        studentSection.student.examStudentMarks.map((mark) => [
+          mark.studentId,
+          mark,
+        ]),
+      ),
+    );
+
+    const domainMarks = dto.marks.map((mark) => {
+      const existingMark = existingMarks.get(mark.studentId);
+
+      if (existingMark) {
+        const domainMark = this.mapper.toDomain(existingMark);
+        domainMark.updateMark(mark.mark, userId);
+
+        return domainMark;
+      }
+
+      return ExamStudentMarkDomain.create({
         examSectionId,
         studentId: mark.studentId,
         mark: mark.mark,
         createdBy: userId,
-      }),
-    );
+      });
+    });
 
     const savedMarks = await this.repository.saveMany(domainMarks, userId);
 
@@ -86,7 +104,7 @@ export class ExamStudentMarkService {
       );
 
       if (!studentSection) {
-        throw new Error(`Student ${mark.studentId} not found in exam section`);
+        throw new StudentNotAssignedToExamSectionError();
       }
 
       return this.mapper.toDtoWithStudent(mark, studentSection);
@@ -110,7 +128,6 @@ export class ExamStudentMarkService {
     return {
       examSectionId: examSection.id,
       maxScore: examSection.exam.maxScore,
-      totalCount: examSection.section.studentSections.length,
       marks,
     };
   }
