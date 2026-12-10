@@ -12,7 +12,7 @@ import {
 import {
   ExamStudentMarkDto,
   ExamStudentMarksResponseDto,
-  SubmitStudentExamMarksDto,
+  SaveExamSectionMarksDto,
 } from 'dtos';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../../auth/api/types/authenticated-request.type';
@@ -25,12 +25,13 @@ import { ExamStudentMarkService } from '../services/exam-student-mark.service';
 export class ExamStudentMarkController {
   constructor(private readonly service: ExamStudentMarkService) {}
 
-  @Post()
+  @Post('exam-section/:examSectionId')
   submitMany(
-    @Body() dto: SubmitStudentExamMarksDto,
+    @Param('examSectionId', ParseIntPipe) examSectionId: number,
+    @Body() dto: SaveExamSectionMarksDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<ExamStudentMarkDto[]> {
-    return this.service.submitMany(dto, req.user.id);
+    return this.service.submitMany(examSectionId, dto, req.user.id);
   }
 
   @Get('exam-section/:examSectionId')

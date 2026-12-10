@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   ExamStudentMarkDto,
   ExamStudentMarksResponseDto,
-  SubmitStudentExamMarksDto,
+  SaveExamSectionMarksDto,
 } from 'dtos';
 import { ExamStudentMark as ExamStudentMarkDomain } from '../domain/exam-student-mark.domain';
 import {
@@ -23,20 +23,11 @@ export class ExamStudentMarkService {
   ) {}
 
   async submitMany(
-    dto: SubmitStudentExamMarksDto,
+    examSectionId: number,
+    dto: SaveExamSectionMarksDto,
     userId: number,
   ): Promise<ExamStudentMarkDto[]> {
     if (dto.marks.length === 0) {
-      throw new InvalidExamStudentMarksRequestError();
-    }
-
-    const examSectionId = dto.marks[0].examSectionId;
-
-    const hasDifferentExamSection = dto.marks.some(
-      (mark) => mark.examSectionId !== examSectionId,
-    );
-
-    if (hasDifferentExamSection) {
       throw new InvalidExamStudentMarksRequestError();
     }
 
@@ -80,7 +71,7 @@ export class ExamStudentMarkService {
 
     const domainMarks = dto.marks.map((mark) =>
       ExamStudentMarkDomain.create({
-        examSectionId: mark.examSectionId,
+        examSectionId,
         studentId: mark.studentId,
         mark: mark.mark,
         createdBy: userId,
