@@ -32,9 +32,7 @@ export default function SectionsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<SectionDto>(
-    t('pages.sections.failedDelete'),
-  );
+  } = useDeleteModal<SectionDto>(t('pages.sections.failedDelete'));
 
   useEffect(() => {
     let isMounted = true;

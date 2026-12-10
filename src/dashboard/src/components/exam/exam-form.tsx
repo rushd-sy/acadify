@@ -259,7 +259,9 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="curriculumId">{t('common.fields.curriculum')}</FieldLabel>
+          <FieldLabel htmlFor="curriculumId">
+            {t('common.fields.curriculum')}
+          </FieldLabel>
           <Select
             name="curriculumId"
             defaultValue={
@@ -291,7 +293,9 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="documentUrl">{t('common.fields.documentUrl')}</FieldLabel>
+          <FieldLabel htmlFor="documentUrl">
+            {t('common.fields.documentUrl')}
+          </FieldLabel>
           <Input
             id="documentUrl"
             name="documentUrl"
@@ -303,7 +307,9 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="minScore">{t('common.fields.minScore')}</FieldLabel>
+          <FieldLabel htmlFor="minScore">
+            {t('common.fields.minScore')}
+          </FieldLabel>
           <Input
             id="minScore"
             name="minScore"
@@ -316,7 +322,9 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="maxScore">{t('common.fields.maxScore')}</FieldLabel>
+          <FieldLabel htmlFor="maxScore">
+            {t('common.fields.maxScore')}
+          </FieldLabel>
           <Input
             id="maxScore"
             name="maxScore"
@@ -336,7 +344,11 @@ export function ExamForm({
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

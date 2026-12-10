@@ -23,7 +23,9 @@ export default function SectionModal({
     <FormDialog
       open={open}
       onClose={onClose}
-      title={t(section ? 'forms.section.updateTitle' : 'forms.section.createTitle')}
+      title={t(
+        section ? 'forms.section.updateTitle' : 'forms.section.createTitle',
+      )}
       description={
         section
           ? t('forms.section.updateDescription')

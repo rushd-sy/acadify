@@ -140,7 +140,7 @@ function DataTable<T>({
                       'text-start':
                         column.align === undefined || column.align === 'left',
                       'text-center': column.align === 'center',
-                        'text-end': column.align === 'right',
+                      'text-end': column.align === 'right',
                     },
                     column.headerClassName,
                   )}

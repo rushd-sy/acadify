@@ -23,7 +23,11 @@ export default function CurriculumModal({
     <FormDialog
       open={open}
       onClose={onClose}
-      title={t(curriculum ? 'forms.curriculum.updateTitle' : 'forms.curriculum.createTitle')}
+      title={t(
+        curriculum
+          ? 'forms.curriculum.updateTitle'
+          : 'forms.curriculum.createTitle',
+      )}
       description={
         curriculum
           ? t('forms.curriculum.updateDescription')

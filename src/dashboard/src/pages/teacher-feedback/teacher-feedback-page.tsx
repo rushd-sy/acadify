@@ -53,8 +53,7 @@ export default function TeacherFeedbackPage() {
         if (isMounted) {
           setFeedbackEntries([]);
           setFetchError(
-            getApiErrorMessage(error) ??
-              t('pages.feedback.failedLoad'),
+            getApiErrorMessage(error) ?? t('pages.feedback.failedLoad'),
           );
         }
       })

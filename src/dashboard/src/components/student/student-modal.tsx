@@ -19,7 +19,9 @@ export default function StudentModal({
   onClose,
 }: StudentModalProps) {
   const { t } = useTranslation();
-  const title = t(student ? 'forms.student.updateTitle' : 'forms.student.createTitle');
+  const title = t(
+    student ? 'forms.student.updateTitle' : 'forms.student.createTitle',
+  );
   const description = student
     ? t('forms.student.updateDescription')
     : t('forms.student.createDescription');

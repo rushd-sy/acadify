@@ -91,8 +91,7 @@ function AddStudentsMarksContent({
         console.error('Failed to load section students:', error);
         if (isMounted) {
           setFetchError(
-            getApiErrorMessage(error) ??
-              t('forms.marks.failedLoad'),
+            getApiErrorMessage(error) ?? t('forms.marks.failedLoad'),
           );
         }
       } finally {
@@ -211,10 +210,7 @@ function AddStudentsMarksContent({
       await onSaveMarks(marksToSave);
       onClose();
     } catch (error: unknown) {
-      setSaveError(
-        getApiErrorMessage(error) ??
-          t('forms.marks.failedSave'),
-      );
+      setSaveError(getApiErrorMessage(error) ?? t('forms.marks.failedSave'));
     } finally {
       setIsSaving(false);
     }

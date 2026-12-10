@@ -49,12 +49,10 @@ const validateAcademicYear = (value: string, t: (key: string) => string) => {
   if (!value) return t('forms.section.academicYearRequired');
 
   const match = value.match(ACADEMIC_YEAR_PATTERN);
-  if (!match)
-    return t('forms.section.academicYearFormat');
+  if (!match) return t('forms.section.academicYearFormat');
 
   const [, start, end] = match.map(Number);
-  if (end !== start + 1)
-    return t('forms.section.academicYearSequence');
+  if (end !== start + 1) return t('forms.section.academicYearSequence');
 
   return null;
 };
@@ -195,7 +193,9 @@ export function SectionForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="academicYear">{t('common.fields.academicYear')}</FieldLabel>
+          <FieldLabel htmlFor="academicYear">
+            {t('common.fields.academicYear')}
+          </FieldLabel>
           <Input
             id="academicYear"
             name="academicYear"
@@ -230,7 +230,9 @@ export function SectionForm({
             >
               <SelectValue
                 placeholder={
-                  gradesLoading ? t('forms.section.loadingGrades') : t('forms.section.selectGrade')
+                  gradesLoading
+                    ? t('forms.section.loadingGrades')
+                    : t('forms.section.selectGrade')
                 }
               />
             </SelectTrigger>
@@ -260,7 +262,11 @@ export function SectionForm({
         </Button>
 
         <Button type="submit" disabled={isPending || gradesLoading}>
-          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

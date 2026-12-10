@@ -28,9 +28,7 @@ export default function CurriculumsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<CurriculumDto>(
-    t('pages.curriculums.failedDelete'),
-  );
+  } = useDeleteModal<CurriculumDto>(t('pages.curriculums.failedDelete'));
 
   const fetchCurriculums = async () => {
     try {

@@ -23,7 +23,9 @@ export default function TeacherModal({
     <FormDialog
       open={open}
       onClose={onClose}
-      title={t(teacher ? 'forms.teacher.updateTitle' : 'forms.teacher.createTitle')}
+      title={t(
+        teacher ? 'forms.teacher.updateTitle' : 'forms.teacher.createTitle',
+      )}
       description={
         teacher
           ? t('forms.teacher.updateDescription')

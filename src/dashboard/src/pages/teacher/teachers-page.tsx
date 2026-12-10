@@ -32,9 +32,7 @@ export default function TeachersPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<TeacherDto>(
-    t('pages.teachers.failedDelete'),
-  );
+  } = useDeleteModal<TeacherDto>(t('pages.teachers.failedDelete'));
 
   useEffect(() => {
     const fetchTeachers = async () => {

@@ -133,7 +133,11 @@ export function GradeForm({
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

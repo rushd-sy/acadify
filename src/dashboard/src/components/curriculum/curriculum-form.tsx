@@ -136,7 +136,9 @@ export function CurriculumForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="description">{t('common.fields.description')}</FieldLabel>
+          <FieldLabel htmlFor="description">
+            {t('common.fields.description')}
+          </FieldLabel>
           <Textarea
             id="description"
             placeholder={t('forms.curriculum.descriptionPlaceholder')}
@@ -155,7 +157,11 @@ export function CurriculumForm({
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

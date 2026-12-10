@@ -35,9 +35,7 @@ export default function StudentsDetailsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<StudentDetailsDto>(
-    t('pages.students.failedDelete'),
-  );
+  } = useDeleteModal<StudentDetailsDto>(t('pages.students.failedDelete'));
   useEffect(() => {
     const fetchStudent = async () => {
       if (!id) {
@@ -47,9 +45,11 @@ export default function StudentsDetailsPage() {
       }
 
       if (!Number.isInteger(userId) || userId <= 0) {
-        setFetchError(t('common.messages.invalidId', {
-          entity: t('common.entities.student'),
-        }));
+        setFetchError(
+          t('common.messages.invalidId', {
+            entity: t('common.entities.student'),
+          }),
+        );
         setIsLoading(false);
         return;
       }
@@ -83,7 +83,11 @@ export default function StudentsDetailsPage() {
   };
 
   if (isLoading) {
-    return <div className="mt-20 text-center text-2xl">{t('pages.students.loadingDetails')}</div>;
+    return (
+      <div className="mt-20 text-center text-2xl">
+        {t('pages.students.loadingDetails')}
+      </div>
+    );
   }
 
   if (fetchError) {
@@ -95,7 +99,11 @@ export default function StudentsDetailsPage() {
   }
 
   if (!student) {
-    return <div className="mt-20 text-center text-2xl">{t('pages.students.notFound')}</div>;
+    return (
+      <div className="mt-20 text-center text-2xl">
+        {t('pages.students.notFound')}
+      </div>
+    );
   }
 
   const handleUpdateSuccess = (updatedStudent: StudentDetailsDto) => {
@@ -137,7 +145,9 @@ export default function StudentsDetailsPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium text-gray-500">{t('common.fields.email')}</span>
+              <span className="text-sm font-medium text-gray-500">
+                {t('common.fields.email')}
+              </span>
               <span className="text-lg font-semibold">{student.email}</span>
             </div>
           </div>

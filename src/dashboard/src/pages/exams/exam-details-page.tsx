@@ -46,9 +46,7 @@ export default function ExamDetailsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<ExamDto>(
-    t('pages.exams.failedDelete'),
-  );
+  } = useDeleteModal<ExamDto>(t('pages.exams.failedDelete'));
 
   const {
     itemToDelete: sectionToDelete,
@@ -57,9 +55,7 @@ export default function ExamDetailsPage() {
     openDeleteModal: openRemoveSectionModal,
     closeDeleteModal: closeRemoveSectionModal,
     handleDelete: handleRemoveSection,
-  } = useDeleteModal<ExamSectionDto>(
-    t('pages.sections.failedDelete'),
-  );
+  } = useDeleteModal<ExamSectionDto>(t('pages.sections.failedDelete'));
 
   useEffect(() => {
     let isMounted = true;
@@ -97,9 +93,7 @@ export default function ExamDetailsPage() {
           'Failed to load assigned sections:',
           sectionsResult.reason,
         );
-        setSectionsError(
-          t('pages.exams.failedLoadSections'),
-        );
+        setSectionsError(t('pages.exams.failedLoadSections'));
       }
 
       setIsLoading(false);
@@ -147,9 +141,10 @@ export default function ExamDetailsPage() {
         s.sectionName ?? t('common.formats.sectionId', { id: s.sectionId })
       ).toLowerCase();
       const academicYear = (s.academicYear ?? '').toLowerCase();
-      const grade = s.gradeId !== undefined
-        ? t('common.formats.gradeId', { id: s.gradeId }).toLowerCase()
-        : '';
+      const grade =
+        s.gradeId !== undefined
+          ? t('common.formats.gradeId', { id: s.gradeId }).toLowerCase()
+          : '';
       const gradeNumber = s.gradeId !== undefined ? String(s.gradeId) : '';
 
       return (

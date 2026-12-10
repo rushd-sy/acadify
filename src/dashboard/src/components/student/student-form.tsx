@@ -171,7 +171,9 @@ export function StudentForm({
       <FieldGroup>
         <div className="grid grid-cols-2 gap-3">
           <Field>
-            <FieldLabel htmlFor="firstName">{t('common.fields.firstName')}</FieldLabel>
+            <FieldLabel htmlFor="firstName">
+              {t('common.fields.firstName')}
+            </FieldLabel>
             <Input
               id="firstName"
               name="firstName"
@@ -183,7 +185,9 @@ export function StudentForm({
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="lastName">{t('common.fields.lastName')}</FieldLabel>
+            <FieldLabel htmlFor="lastName">
+              {t('common.fields.lastName')}
+            </FieldLabel>
             <Input
               id="lastName"
               name="lastName"
@@ -211,7 +215,9 @@ export function StudentForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="phoneNumber">{t('common.fields.phoneNumber')}</FieldLabel>
+          <FieldLabel htmlFor="phoneNumber">
+            {t('common.fields.phoneNumber')}
+          </FieldLabel>
           <FieldDescription>
             {t('forms.student.phoneDescription')}
           </FieldDescription>
@@ -230,7 +236,9 @@ export function StudentForm({
 
         {!student && (
           <Field>
-            <FieldLabel htmlFor="password">{t('common.fields.password')}</FieldLabel>
+            <FieldLabel htmlFor="password">
+              {t('common.fields.password')}
+            </FieldLabel>
             <Input
               id="password"
               type="password"
@@ -251,7 +259,11 @@ export function StudentForm({
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

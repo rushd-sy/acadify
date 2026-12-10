@@ -27,9 +27,7 @@ export default function GradePage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<GradeDto>(
-    t('pages.grades.failedDelete'),
-  );
+  } = useDeleteModal<GradeDto>(t('pages.grades.failedDelete'));
 
   useEffect(() => {
     const loadGrades = async () => {

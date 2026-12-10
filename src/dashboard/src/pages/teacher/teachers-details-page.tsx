@@ -33,16 +33,16 @@ export default function TeachersDetailsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<TeacherDetailsDto>(
-    t('pages.teachers.failedDelete'),
-  );
+  } = useDeleteModal<TeacherDetailsDto>(t('pages.teachers.failedDelete'));
 
   useEffect(() => {
     const fetchTeacher = async () => {
       if (!teacherId) {
-        setFetchError(t('common.messages.invalidId', {
-          entity: t('common.entities.teacher'),
-        }));
+        setFetchError(
+          t('common.messages.invalidId', {
+            entity: t('common.entities.teacher'),
+          }),
+        );
         setIsLoading(false);
         return;
       }
@@ -75,7 +75,11 @@ export default function TeachersDetailsPage() {
   };
 
   if (isLoading) {
-    return <div className="mt-20 text-center text-2xl">{t('pages.teachers.loadingDetails')}</div>;
+    return (
+      <div className="mt-20 text-center text-2xl">
+        {t('pages.teachers.loadingDetails')}
+      </div>
+    );
   }
 
   if (fetchError) {
@@ -87,7 +91,11 @@ export default function TeachersDetailsPage() {
   }
 
   if (!teacher) {
-    return <div className="mt-20 text-center text-2xl">{t('pages.teachers.notFound')}</div>;
+    return (
+      <div className="mt-20 text-center text-2xl">
+        {t('pages.teachers.notFound')}
+      </div>
+    );
   }
 
   return (
@@ -125,7 +133,9 @@ export default function TeachersDetailsPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium text-gray-500">{t('common.fields.email')}</span>
+              <span className="text-sm font-medium text-gray-500">
+                {t('common.fields.email')}
+              </span>
               <span className="text-lg font-semibold">{teacher.email}</span>
             </div>
           </div>

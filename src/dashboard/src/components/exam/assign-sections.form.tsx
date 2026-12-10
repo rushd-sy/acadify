@@ -59,7 +59,10 @@ export function AssignSectionsForm({
         }
       } catch (error: unknown) {
         if (isMounted) {
-          setError(getApiErrorMessage(error) ?? t('forms.assignSections.loadingFailed'));
+          setError(
+            getApiErrorMessage(error) ??
+              t('forms.assignSections.loadingFailed'),
+          );
         }
       } finally {
         if (isMounted) {
@@ -104,9 +107,7 @@ export function AssignSectionsForm({
     );
 
     if (isInvalid) {
-      setError(
-        t('forms.assignSections.invalidSchedule'),
-      );
+      setError(t('forms.assignSections.invalidSchedule'));
       return;
     }
 
@@ -123,7 +124,9 @@ export function AssignSectionsForm({
 
       onAssignSuccess();
     } catch (error: unknown) {
-      setError(getApiErrorMessage(error) ?? t('forms.assignSections.assignFailed'));
+      setError(
+        getApiErrorMessage(error) ?? t('forms.assignSections.assignFailed'),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -167,7 +170,8 @@ export function AssignSectionsForm({
 
                         <div className="flex flex-col">
                           <span className="text-sm font-medium">
-                            {section.name} - {t('common.formats.gradeId', {
+                            {section.name} -{' '}
+                            {t('common.formats.gradeId', {
                               id: section.gradeId,
                             })}
                           </span>

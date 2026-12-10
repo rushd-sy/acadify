@@ -25,9 +25,9 @@ export function ExamSectionCard({
     section.sectionName ??
     t('common.formats.sectionId', { id: section.sectionId });
   const statusLabel = t(
-    `pages.exams.status.${status.label === 'In Progress'
-      ? 'inProgress'
-      : status.label.toLowerCase()}`,
+    `pages.exams.status.${
+      status.label === 'In Progress' ? 'inProgress' : status.label.toLowerCase()
+    }`,
   );
 
   const menuItems = [
@@ -89,7 +89,9 @@ export function ExamSectionCard({
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-gray-400">{t('common.fields.duration')}:</span>
+            <span className="text-gray-400">
+              {t('common.fields.duration')}:
+            </span>
             <span className="font-semibold text-gray-900">
               {section.duration} {t('common.units.minutes')}
             </span>

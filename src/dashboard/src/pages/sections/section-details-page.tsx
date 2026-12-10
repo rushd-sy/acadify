@@ -80,9 +80,7 @@ export default function SectionDetailsPage() {
     openDeleteModal: openRemoveStudentModal,
     closeDeleteModal: closeRemoveStudentModal,
     handleDelete: handleRemoveStudent,
-  } = useDeleteModal<SectionStudent>(
-    t('pages.sections.failedRemoveStudent'),
-  );
+  } = useDeleteModal<SectionStudent>(t('pages.sections.failedRemoveStudent'));
 
   const {
     itemToDelete: teacherToRemove,
@@ -91,15 +89,15 @@ export default function SectionDetailsPage() {
     openDeleteModal: openRemoveTeacherModal,
     closeDeleteModal: closeRemoveTeacherModal,
     handleDelete: handleRemoveTeacher,
-  } = useDeleteModal<SectionTeacher>(
-    t('pages.sections.failedRemoveTeacher'),
-  );
+  } = useDeleteModal<SectionTeacher>(t('pages.sections.failedRemoveTeacher'));
 
   const fetchSection = useCallback(async () => {
     if (!Number.isInteger(sectionId) || sectionId <= 0) {
-      setError(t('common.messages.invalidId', {
-        entity: t('common.entities.section'),
-      }));
+      setError(
+        t('common.messages.invalidId', {
+          entity: t('common.entities.section'),
+        }),
+      );
       return;
     }
 
@@ -118,9 +116,11 @@ export default function SectionDetailsPage() {
 
     const loadSection = async () => {
       if (!Number.isInteger(sectionId) || sectionId <= 0) {
-        setError(t('common.messages.invalidId', {
-          entity: t('common.entities.section'),
-        }));
+        setError(
+          t('common.messages.invalidId', {
+            entity: t('common.entities.section'),
+          }),
+        );
         setIsLoading(false);
         return;
       }
@@ -437,7 +437,9 @@ export default function SectionDetailsPage() {
 
       <section className="mb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-foreground">{t('pages.sections.teachers')}</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            {t('pages.sections.teachers')}
+          </h2>
 
           <div className="flex flex-wrap items-center gap-3">
             <Input
@@ -492,7 +494,9 @@ export default function SectionDetailsPage() {
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-foreground">{t('pages.sections.students')}</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            {t('pages.sections.students')}
+          </h2>
 
           <div className="flex flex-wrap items-center gap-3">
             <Input
@@ -583,7 +587,9 @@ export default function SectionDetailsPage() {
             <SelectTrigger className="w-full">
               <SelectValue
                 placeholder={
-                  isLoadingOptions ? t('pages.students.loading') : t('pages.sections.selectStudent')
+                  isLoadingOptions
+                    ? t('pages.students.loading')
+                    : t('pages.sections.selectStudent')
                 }
               />
             </SelectTrigger>
@@ -659,7 +665,9 @@ export default function SectionDetailsPage() {
             <SelectTrigger className="w-full">
               <SelectValue
                 placeholder={
-                  isLoadingOptions ? t('pages.teachers.loading') : t('pages.sections.selectTeacher')
+                  isLoadingOptions
+                    ? t('pages.teachers.loading')
+                    : t('pages.sections.selectTeacher')
                 }
               />
             </SelectTrigger>

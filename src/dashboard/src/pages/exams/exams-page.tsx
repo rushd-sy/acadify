@@ -30,9 +30,7 @@ export default function ExamsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<ExamDto>(
-    t('pages.exams.failedDelete'),
-  );
+  } = useDeleteModal<ExamDto>(t('pages.exams.failedDelete'));
 
   useEffect(() => {
     let isMounted = true;
@@ -120,7 +118,8 @@ export default function ExamsPage() {
       header: t('common.fields.date'),
       accessorKey: 'date',
       sortable: true,
-      cell: (exam) => new Date(exam.date).toLocaleDateString(i18n.resolvedLanguage),
+      cell: (exam) =>
+        new Date(exam.date).toLocaleDateString(i18n.resolvedLanguage),
       sortValue: (exam) => new Date(exam.date).getTime(),
     },
     {

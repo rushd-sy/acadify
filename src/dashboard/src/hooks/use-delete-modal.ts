@@ -1,9 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function useDeleteModal<T>(
-  errorMessageOverride?: string,
-) {
+export function useDeleteModal<T>(errorMessageOverride?: string) {
   const { t } = useTranslation();
   const errorMessage =
     errorMessageOverride ?? t('common.messages.failedDelete');
