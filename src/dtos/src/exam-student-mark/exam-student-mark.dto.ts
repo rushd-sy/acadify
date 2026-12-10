@@ -1,7 +1,7 @@
 export class ExamStudentMarkDto {
-  id!: number;
+  id!: number | null;
   studentId!: number;
   studentName!: string;
   examSectionId!: number;
-  mark!: number;
+  mark!: number | null;
 }

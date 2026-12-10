@@ -3,6 +3,8 @@ import {
   DuplicateExamSectionError,
   ExamDomainError,
   ExamSectionNotFoundError,
+  ExamSectionNotFoundByIdError,
+  ExamStudentMarksSaveConflictError,
 } from '../domain/exam.errors';
 import type { Response } from 'express';
 
@@ -11,7 +13,11 @@ export class ExamDomainExceptionFilter implements ExceptionFilter<ExamDomainErro
   catch(exception: ExamDomainError, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    if (exception instanceof DuplicateExamSectionError) {
+
+    if (
+      exception instanceof DuplicateExamSectionError ||
+      exception instanceof ExamStudentMarksSaveConflictError
+    ) {
       response.status(409).json({
         statusCode: 409,
         message: exception.message,
@@ -19,7 +25,11 @@ export class ExamDomainExceptionFilter implements ExceptionFilter<ExamDomainErro
       });
       return;
     }
-    if (exception instanceof ExamSectionNotFoundError) {
+
+    if (
+      exception instanceof ExamSectionNotFoundError ||
+      exception instanceof ExamSectionNotFoundByIdError
+    ) {
       response.status(404).json({
         statusCode: 404,
         message: exception.message,
@@ -27,6 +37,7 @@ export class ExamDomainExceptionFilter implements ExceptionFilter<ExamDomainErro
       });
       return;
     }
+
     response.status(400).json({
       statusCode: 400,
       message: exception.message,

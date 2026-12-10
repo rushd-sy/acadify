@@ -33,3 +33,47 @@ export class ExamSectionNotFoundError extends ExamDomainError {
     );
   }
 }
+
+export class InvalidExamStudentMarkError extends ExamDomainError {
+  constructor(mark: number) {
+    super(
+      `Invalid exam student mark: (${mark}) must be a non-negative number with at most 2 decimal places.`,
+    );
+  }
+}
+
+export class ExamSectionNotFoundByIdError extends ExamDomainError {
+  constructor(examSectionId: number) {
+    super(`Exam section with ID ${examSectionId} was not found.`);
+  }
+}
+
+export class DuplicateExamStudentMarkError extends ExamDomainError {
+  constructor() {
+    super('Duplicate student IDs are not allowed in the request.');
+  }
+}
+
+export class StudentNotAssignedToExamSectionError extends ExamDomainError {
+  constructor() {
+    super('One or more students are not assigned to this exam section.');
+  }
+}
+
+export class ExamStudentMarkExceedsMaxScoreError extends ExamDomainError {
+  constructor(mark: number, maxScore: number) {
+    super(`Mark (${mark}) cannot exceed the maximum score (${maxScore}).`);
+  }
+}
+
+export class InvalidExamStudentMarksRequestError extends ExamDomainError {
+  constructor() {
+    super('All marks must belong to the same exam section.');
+  }
+}
+
+export class ExamStudentMarksSaveConflictError extends ExamDomainError {
+  constructor() {
+    super('Marks could not be saved. Please retry.');
+  }
+}
