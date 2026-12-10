@@ -140,7 +140,6 @@ export function useAutoSaveExamMarks({
           }
           savedMarksRef.current = nextSaved;
           setSavedMarks(nextSaved);
-
         } catch (error: unknown) {
           if (!isMountedRef.current) {
             return false;
