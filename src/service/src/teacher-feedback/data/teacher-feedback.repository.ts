@@ -24,14 +24,30 @@ export class TeacherFeedbackRepository {
       },
       include: {
         student: {
-          include: {
-            user: true,
+          select: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
           },
         },
-        generatedByUser: true,
-        curriculum: true,
+        generatedByUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        curriculum: {
+          select: { id: true, name: true },
+        },
       },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     return feedbackEntries.map((entry) => this.mapper.toDomain(entry));

@@ -14,6 +14,23 @@ export interface TeacherFeedbackUserInfo {
   email: string;
 }
 
+type TeacherFeedbackProps = {
+  id: number;
+  studentId: number;
+  generatedBy: number;
+  summary: string;
+  student: TeacherFeedbackStudentInfo;
+  generatedByUser: TeacherFeedbackUserInfo;
+  createdBy: number;
+  createdAt: Date;
+  updatedBy?: number;
+  updatedAt?: Date;
+  archivedAt?: Date;
+} & (
+  | { curriculumId: number; curriculumName: string }
+  | { curriculumId?: never; curriculumName?: never }
+);
+
 export class TeacherFeedbackDomain extends TraceableDomain {
   id!: number;
   studentId!: number;
@@ -24,21 +41,7 @@ export class TeacherFeedbackDomain extends TraceableDomain {
   student!: TeacherFeedbackStudentInfo;
   generatedByUser!: TeacherFeedbackUserInfo;
 
-  private constructor(input: {
-    id: number;
-    studentId: number;
-    generatedBy: number;
-    curriculumId?: number;
-    curriculumName?: string;
-    summary: string;
-    student: TeacherFeedbackStudentInfo;
-    generatedByUser: TeacherFeedbackUserInfo;
-    createdBy: number;
-    createdAt: Date;
-    updatedBy?: number;
-    updatedAt?: Date;
-    archivedAt?: Date;
-  }) {
+  private constructor(input: TeacherFeedbackProps) {
     super(input);
     this.id = input.id;
     this.studentId = input.studentId;
@@ -50,21 +53,7 @@ export class TeacherFeedbackDomain extends TraceableDomain {
     this.generatedByUser = input.generatedByUser;
   }
 
-  static fromPersistence(input: {
-    id: number;
-    studentId: number;
-    generatedBy: number;
-    curriculumId?: number;
-    curriculumName?: string;
-    summary: string;
-    student: TeacherFeedbackStudentInfo;
-    generatedByUser: TeacherFeedbackUserInfo;
-    createdBy: number;
-    createdAt: Date;
-    updatedBy?: number;
-    updatedAt?: Date;
-    archivedAt?: Date;
-  }): TeacherFeedbackDomain {
+  static fromPersistence(input: TeacherFeedbackProps): TeacherFeedbackDomain {
     return new TeacherFeedbackDomain(input);
   }
 }

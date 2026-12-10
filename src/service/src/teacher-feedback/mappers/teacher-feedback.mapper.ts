@@ -6,28 +6,38 @@ import { TeacherFeedbackDomain } from '../domain/teacher-feedback.domain';
 export type TeacherFeedbackWithRelations = Prisma.FeedbackGetPayload<{
   include: {
     student: {
-      include: {
-        user: true;
+      select: {
+        user: {
+          select: {
+            id: true;
+            firstName: true;
+            lastName: true;
+            email: true;
+          };
+        };
       };
     };
-    generatedByUser: true;
-    curriculum: true;
+    generatedByUser: {
+      select: {
+        id: true;
+        firstName: true;
+        lastName: true;
+        email: true;
+      };
+    };
+    curriculum: {
+      select: { id: true; name: true };
+    };
   };
 }>;
 
 @Injectable()
 export class TeacherFeedbackMapper {
   toDomain(feedback: TeacherFeedbackWithRelations): TeacherFeedbackDomain {
-    return TeacherFeedbackDomain.fromPersistence({
+    const props = {
       id: feedback.id,
       studentId: feedback.studentId,
       generatedBy: feedback.generatedBy,
-      ...(feedback.curriculum
-        ? {
-            curriculumId: feedback.curriculum.id,
-            curriculumName: feedback.curriculum.name,
-          }
-        : {}),
       summary: feedback.summary,
       student: {
         userId: feedback.student.user.id,
@@ -46,7 +56,17 @@ export class TeacherFeedbackMapper {
       updatedBy: feedback.updatedBy ?? undefined,
       updatedAt: feedback.updatedAt ?? undefined,
       archivedAt: feedback.archivedAt ?? undefined,
-    });
+    };
+
+    return TeacherFeedbackDomain.fromPersistence(
+      feedback.curriculum
+        ? {
+            ...props,
+            curriculumId: feedback.curriculum.id,
+            curriculumName: feedback.curriculum.name,
+          }
+        : props,
+    );
   }
 
   toDto(feedbackDomain: TeacherFeedbackDomain): TeacherFeedbackDto {
@@ -54,11 +74,10 @@ export class TeacherFeedbackMapper {
       id: feedbackDomain.id,
       studentId: feedbackDomain.studentId,
       generatedBy: feedbackDomain.generatedBy,
-      ...(feedbackDomain.curriculumId !== undefined &&
-      feedbackDomain.curriculumName !== undefined
+      ...(feedbackDomain.curriculumId !== undefined
         ? {
             curriculumId: feedbackDomain.curriculumId,
-            curriculumName: feedbackDomain.curriculumName,
+            curriculumName: feedbackDomain.curriculumName!,
           }
         : {}),
       summary: feedbackDomain.summary,
