@@ -10,8 +10,10 @@ import ExamModal from '@/components/exam/exam-modal';
 import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { examService } from '@/services/exam.service';
 import type { ExamDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 export default function ExamsPage() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [exams, setExams] = useState<ExamDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,7 +31,7 @@ export default function ExamsPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<ExamDto>(
-    'Failed to delete the exam. Please try again later.',
+    t('pages.exams.failedDelete'),
   );
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function ExamsPage() {
         console.error('Failed to load exams:', error);
 
         if (isMounted) {
-          setFetchError('Failed to load exams. Please try again.');
+          setFetchError(t('pages.exams.failedLoad'));
         }
       } finally {
         if (isMounted) {
@@ -63,7 +65,7 @@ export default function ExamsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
   const handleEditExam = async (exam: ExamDto) => {
     if (isFetchingDetails) return;
@@ -76,7 +78,7 @@ export default function ExamsPage() {
       setIsModalOpen(true);
     } catch (error) {
       console.error('Failed to fetch exam details:', error);
-      setActionError('Failed to load exam details. Please try again.');
+      setActionError(t('pages.exams.failedLoadDetails'));
     } finally {
       setIsFetchingDetails(false);
     }
@@ -109,40 +111,40 @@ export default function ExamsPage() {
   const columns: DataTableColumn<ExamDto>[] = [
     {
       id: 'title',
-      header: 'Title',
+      header: t('common.fields.title'),
       accessorKey: 'title',
       sortable: true,
     },
     {
       id: 'date',
-      header: 'Date',
+      header: t('common.fields.date'),
       accessorKey: 'date',
       sortable: true,
-      cell: (exam) => new Date(exam.date).toLocaleDateString(),
+      cell: (exam) => new Date(exam.date).toLocaleDateString(i18n.resolvedLanguage),
       sortValue: (exam) => new Date(exam.date).getTime(),
     },
     {
       id: 'curriculumId',
-      header: 'Curriculum ID',
+      header: t('common.fields.curriculumId'),
       accessorKey: 'curriculumId',
       sortable: true,
       cell: (exam) => exam.curriculumId ?? '—',
     },
     {
       id: 'minScore',
-      header: 'Min Score',
+      header: t('common.fields.minScore'),
       accessorKey: 'minScore',
       sortable: true,
     },
     {
       id: 'maxScore',
-      header: 'Max Score',
+      header: t('common.fields.maxScore'),
       accessorKey: 'maxScore',
       sortable: true,
     },
     {
       id: 'document',
-      header: 'Document',
+      header: t('common.fields.document'),
       cell: (exam) =>
         exam.documentUrl ? (
           <a
@@ -152,7 +154,7 @@ export default function ExamsPage() {
             className="break-all text-primary underline underline-offset-4"
             onClick={(event) => event.stopPropagation()}
           >
-            View document
+            {t('pages.exams.viewDocument')}
           </a>
         ) : (
           '—'
@@ -164,10 +166,10 @@ export default function ExamsPage() {
     <div className="w-full min-h-screen bg-white p-8">
       <div className="w-full min-w-0">
         <PageHeader
-          title="Exams"
-          description="A list of all available exams."
+          title={t('pages.exams.title')}
+          description={t('pages.exams.description')}
           action={{
-            label: 'Create Exam',
+            label: t('pages.exams.create'),
             onClick: () => {
               setExamToEdit(null);
               setIsModalOpen(true);
@@ -181,7 +183,7 @@ export default function ExamsPage() {
             <button
               type="button"
               onClick={() => setActionError(null)}
-              className="ml-4 font-semibold text-red-500 hover:text-red-700"
+              className="ms-4 font-semibold text-red-500 hover:text-red-700"
             >
               ✕
             </button>
@@ -194,24 +196,24 @@ export default function ExamsPage() {
             data={exams}
             rowKey="id"
             isLoading={isLoading}
-            loadingMessage="Loading exams..."
+            loadingMessage={t('pages.exams.loading')}
             error={fetchError}
-            emptyMessage="No exams available."
+            emptyMessage={t('pages.exams.empty')}
             onRowClick={(exam) => navigate(`/exams/${exam.id}`)}
             actions={(exam) => (
               <RowActionsMenu
-                label={`Actions for ${exam.title}`}
+                label={t('common.messages.actionsFor', { name: exam.title })}
                 items={[
                   {
-                    label: 'View Details',
+                    label: t('common.actions.viewDetails'),
                     onSelect: () => navigate(`/exams/${exam.id}`),
                   },
                   {
-                    label: 'Edit',
+                    label: t('common.actions.edit'),
                     onSelect: () => handleEditExam(exam),
                   },
                   {
-                    label: 'Delete',
+                    label: t('common.actions.delete'),
                     variant: 'destructive',
                     onSelect: () => openDeleteModal(exam),
                   },
@@ -224,13 +226,10 @@ export default function ExamsPage() {
 
       <DeleteModal
         open={examToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete the exam{' '}
-            <span className="font-semibold">{examToDelete?.title}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.exam')} ${examToDelete?.title ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}

@@ -8,6 +8,7 @@ import { Field, FieldGroup, FieldLabel } from '../ui/field';
 import { sectionService } from '@/services/section.service';
 import { examService } from '@/services/exam.service';
 import { getApiErrorMessage } from '../../lib/api-error.util';
+import { useTranslation } from 'react-i18next';
 
 type AssignSectionsFormProps = {
   examId: number;
@@ -26,6 +27,7 @@ export function AssignSectionsForm({
   onCancel,
   onAssignSuccess,
 }: AssignSectionsFormProps) {
+  const { t } = useTranslation();
   const [sections, setSections] = useState<SectionDto[]>([]);
   const [selectedSections, setSelectedSections] = useState<SelectedSection[]>(
     [],
@@ -57,7 +59,7 @@ export function AssignSectionsForm({
         }
       } catch (error: unknown) {
         if (isMounted) {
-          setError(getApiErrorMessage(error) ?? 'Failed to load sections.');
+          setError(getApiErrorMessage(error) ?? t('forms.assignSections.loadingFailed'));
         }
       } finally {
         if (isMounted) {
@@ -71,7 +73,7 @@ export function AssignSectionsForm({
     return () => {
       isMounted = false;
     };
-  }, [examId]);
+  }, [examId, t]);
 
   const handleSectionChange = (sectionId: number, checked: boolean): void => {
     setSelectedSections((previous) =>
@@ -88,7 +90,7 @@ export function AssignSectionsForm({
     setError(null);
 
     if (selectedSections.length === 0) {
-      setError('Please select at least one section.');
+      setError(t('forms.assignSections.selectAtLeastOne'));
       return;
     }
 
@@ -103,7 +105,7 @@ export function AssignSectionsForm({
 
     if (isInvalid) {
       setError(
-        'Please provide a valid start time and duration for each section.',
+        t('forms.assignSections.invalidSchedule'),
       );
       return;
     }
@@ -121,7 +123,7 @@ export function AssignSectionsForm({
 
       onAssignSuccess();
     } catch (error: unknown) {
-      setError(getApiErrorMessage(error) ?? 'Failed to assign sections.');
+      setError(getApiErrorMessage(error) ?? t('forms.assignSections.assignFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -130,21 +132,23 @@ export function AssignSectionsForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {isLoading ? (
-        <p role="status">Loading sections...</p>
+        <p role="status">{t('forms.assignSections.loading')}</p>
       ) : error && sections.length === 0 ? (
         <p className="text-sm text-destructive">{error}</p>
       ) : sections.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No available sections to assign.
+          {t('forms.assignSections.empty')}
         </p>
       ) : (
         <FieldGroup>
           <Field>
             <FieldLabel>
-              Select Sections ({selectedSections.length} selected)
+              {t('forms.assignSections.selectSections', {
+                count: selectedSections.length,
+              })}
             </FieldLabel>
 
-            <div className="max-h-[350px] overflow-y-auto pr-2">
+            <div className="max-h-[350px] overflow-y-auto pe-2">
               <div className="flex flex-col gap-3">
                 {sections.map((section) => {
                   const selected = selectedSections.find(
@@ -163,7 +167,9 @@ export function AssignSectionsForm({
 
                         <div className="flex flex-col">
                           <span className="text-sm font-medium">
-                            {section.name} - Grade {section.gradeId}
+                            {section.name} - {t('common.formats.gradeId', {
+                              id: section.gradeId,
+                            })}
                           </span>
                           <span className="text-sm text-muted-foreground">
                             {section.academicYear}
@@ -175,7 +181,7 @@ export function AssignSectionsForm({
                         <div className="mt-3 grid grid-cols-2 gap-3">
                           <Field>
                             <FieldLabel htmlFor={`startAt-${section.id}`}>
-                              Start At
+                              {t('common.fields.startAt')}
                             </FieldLabel>
                             <Input
                               id={`startAt-${section.id}`}
@@ -195,7 +201,8 @@ export function AssignSectionsForm({
 
                           <Field>
                             <FieldLabel htmlFor={`duration-${section.id}`}>
-                              Duration (minutes)
+                              {t('common.fields.duration')} (
+                              {t('common.units.minutes')})
                             </FieldLabel>
                             <Input
                               id={`duration-${section.id}`}
@@ -241,7 +248,7 @@ export function AssignSectionsForm({
           onClick={onCancel}
           disabled={isSubmitting}
         >
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
 
         <Button
@@ -253,7 +260,9 @@ export function AssignSectionsForm({
             selectedSections.length === 0
           }
         >
-          {isSubmitting ? 'Assigning...' : 'Assign Sections'}
+          {isSubmitting
+            ? t('forms.assignSections.submitting')
+            : t('common.actions.assignSections')}
         </Button>
       </DialogFooter>
     </form>

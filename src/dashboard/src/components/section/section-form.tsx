@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
+import { useTranslation } from 'react-i18next';
 
 type SectionFormProps = {
   onCancel: () => void;
@@ -44,16 +45,16 @@ const initialFormState = createInitialFormState<SectionFormData>();
 
 const ACADEMIC_YEAR_PATTERN = /^(\d{4})\/(\d{4})$/;
 
-const validateAcademicYear = (value: string) => {
-  if (!value) return 'Academic year is required.';
+const validateAcademicYear = (value: string, t: (key: string) => string) => {
+  if (!value) return t('forms.section.academicYearRequired');
 
   const match = value.match(ACADEMIC_YEAR_PATTERN);
   if (!match)
-    return 'Academic year must be in the format YYYY/YYYY (e.g. 2026/2027).';
+    return t('forms.section.academicYearFormat');
 
   const [, start, end] = match.map(Number);
   if (end !== start + 1)
-    return 'The second year must be one year after the first year.';
+    return t('forms.section.academicYearSequence');
 
   return null;
 };
@@ -64,6 +65,7 @@ export function SectionForm({
   onCreateSuccess,
   section,
 }: SectionFormProps) {
+  const { t } = useTranslation();
   const [grades, setGrades] = useState<GradeDto[]>([]);
   const [gradesLoading, setGradesLoading] = useState(true);
   const [gradeFetchError, setGradeFetchError] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function SectionForm({
       .catch((error) => {
         console.error('Failed to fetch grades:', error);
         if (!ignore) {
-          setGradeFetchError('Failed to load grades. Please try again.');
+          setGradeFetchError(t('forms.section.failedLoadGrades'));
           setGradesLoading(false);
         }
       });
@@ -95,14 +97,14 @@ export function SectionForm({
   const validateSectionForm = (data: SectionFormData) => {
     const errors: Record<string, string> = {};
     if (!data.name.trim()) {
-      errors.name = 'Section name is required.';
+      errors.name = t('forms.section.nameRequired');
     }
-    const academicYearError = validateAcademicYear(data.academicYear.trim());
+    const academicYearError = validateAcademicYear(data.academicYear.trim(), t);
     if (academicYearError) {
       errors.academicYear = academicYearError;
     }
     if (!Number.isInteger(data.gradeId) || data.gradeId <= 0) {
-      errors.gradeId = 'Grade is required.';
+      errors.gradeId = t('forms.section.gradeRequired');
     }
     return errors;
   };
@@ -161,7 +163,9 @@ export function SectionForm({
         fieldErrors: {},
         formError:
           getApiErrorMessage(error) ??
-          `Failed to ${section ? 'update' : 'create'} section. Please try again later.`,
+          t('common.messages.failedSave', {
+            entity: t('common.entities.section'),
+          }),
         values: sectionData,
       };
     }
@@ -179,11 +183,11 @@ export function SectionForm({
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="name">Section Name</FieldLabel>
+          <FieldLabel htmlFor="name">{t('forms.section.name')}</FieldLabel>
           <Input
             id="name"
             name="name"
-            placeholder="e.g. Section A"
+            placeholder={t('forms.section.namePlaceholder')}
             defaultValue={state.values?.name ?? section?.name}
             aria-invalid={!!state.fieldErrors.name}
           />
@@ -191,11 +195,11 @@ export function SectionForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="academicYear">Academic Year</FieldLabel>
+          <FieldLabel htmlFor="academicYear">{t('common.fields.academicYear')}</FieldLabel>
           <Input
             id="academicYear"
             name="academicYear"
-            placeholder="e.g. 2026/2027"
+            placeholder={t('forms.section.academicYearPlaceholder')}
             defaultValue={state.values?.academicYear ?? section?.academicYear}
             aria-invalid={!!state.fieldErrors.academicYear}
           />
@@ -203,7 +207,7 @@ export function SectionForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="gradeId">Grade</FieldLabel>
+          <FieldLabel htmlFor="gradeId">{t('common.fields.grade')}</FieldLabel>
           {gradesLoading && section?.gradeId != null && (
             <input type="hidden" name="gradeId" value={section.gradeId} />
           )}
@@ -226,7 +230,7 @@ export function SectionForm({
             >
               <SelectValue
                 placeholder={
-                  gradesLoading ? 'Loading grades...' : 'Select grade'
+                  gradesLoading ? t('forms.section.loadingGrades') : t('forms.section.selectGrade')
                 }
               />
             </SelectTrigger>
@@ -252,11 +256,11 @@ export function SectionForm({
           onClick={onCancel}
           disabled={isPending}
         >
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
 
         <Button type="submit" disabled={isPending || gradesLoading}>
-          {isPending ? <Spinner className="text-black" /> : 'Submit'}
+          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
         </Button>
       </DialogFooter>
     </form>

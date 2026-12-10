@@ -1,4 +1,5 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Input } from '@/components/ui/input';
 import {
@@ -22,11 +23,11 @@ function DataTable<T>({
   data,
   rowKey,
   actions,
-  actionsHeader = 'Actions',
+  actionsHeader,
   isLoading = false,
-  loadingMessage = 'Loading...',
+  loadingMessage,
   error,
-  emptyMessage = 'No records available.',
+  emptyMessage,
   onRowClick,
   rowClassName,
   caption,
@@ -36,6 +37,7 @@ function DataTable<T>({
   className,
   containerClassName,
 }: DataTableProps<T>) {
+  const { t } = useTranslation();
   const hasActions = actions !== undefined;
   const columnCount = columns.length + (hasActions ? 1 : 0);
 
@@ -104,12 +106,12 @@ function DataTable<T>({
           <Input
             type="search"
             value={search.value}
-            placeholder={search.placeholder ?? 'Search...'}
+            placeholder={search.placeholder ?? t('common.messages.search')}
             onChange={(event) => {
               resetPage();
               search.onChange(event.target.value);
             }}
-            aria-label={search.placeholder ?? 'Search'}
+            aria-label={search.placeholder ?? t('common.messages.search')}
           />
         </div>
       )}
@@ -135,10 +137,10 @@ function DataTable<T>({
                   className={cn(
                     'h-14 whitespace-nowrap px-4 font-semibold',
                     {
-                      'text-left':
+                      'text-start':
                         column.align === undefined || column.align === 'left',
                       'text-center': column.align === 'center',
-                      'text-right': column.align === 'right',
+                        'text-end': column.align === 'right',
                     },
                     column.headerClassName,
                   )}
@@ -152,8 +154,8 @@ function DataTable<T>({
               ))}
 
               {hasActions && (
-                <TableHead className="h-14 whitespace-nowrap px-4 text-right font-semibold">
-                  {actionsHeader}
+                <TableHead className="h-14 whitespace-nowrap px-4 text-end font-semibold">
+                  {actionsHeader ?? t('common.fields.actions')}
                 </TableHead>
               )}
             </TableRow>
@@ -162,12 +164,14 @@ function DataTable<T>({
           <TableBody>
             {isLoading
               ? renderState(
-                  <div className="flex justify-center">{loadingMessage}</div>,
+                  <div className="flex justify-center">
+                    {loadingMessage ?? t('common.messages.loadingRecords')}
+                  </div>,
                 )
               : error
                 ? renderState(error, 'text-red-600')
                 : displayedData.length === 0
-                  ? renderState(emptyMessage)
+                  ? renderState(emptyMessage ?? t('common.messages.noRecords'))
                   : displayedData.map((row: T, index: number) => (
                       <TableRow
                         key={getRowKey(row, index, rowKey)}
@@ -188,11 +192,11 @@ function DataTable<T>({
                             className={cn(
                               'px-4',
                               {
-                                'text-left':
+                                'text-start':
                                   column.align === undefined ||
                                   column.align === 'left',
                                 'text-center': column.align === 'center',
-                                'text-right': column.align === 'right',
+                                'text-end': column.align === 'right',
                               },
                               column.className,
                             )}
@@ -202,7 +206,7 @@ function DataTable<T>({
                         ))}
 
                         {hasActions && (
-                          <TableCell className="px-4 text-right">
+                          <TableCell className="px-4 text-end">
                             <div className="flex items-center justify-end">
                               {typeof actions === 'function'
                                 ? actions(row)

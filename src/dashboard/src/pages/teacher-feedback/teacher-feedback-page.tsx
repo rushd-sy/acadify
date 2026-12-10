@@ -9,15 +9,16 @@ import { getApiErrorMessage } from '@/lib/api-error.util';
 import { teacherFeedbackService } from '@/services/teacher-feedback.service';
 
 import type { TeacherFeedbackDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
-function formatFeedbackDate(value: Date | string): string {
+function formatFeedbackDate(value: Date | string, language?: string): string {
   const date = new Date(value);
 
   if (!Number.isFinite(date.getTime())) {
     return '—';
   }
 
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(language, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -27,6 +28,7 @@ function formatFeedbackDate(value: Date | string): string {
 }
 
 export default function TeacherFeedbackPage() {
+  const { t, i18n } = useTranslation();
   const [feedbackEntries, setFeedbackEntries] = useState<TeacherFeedbackDto[]>(
     [],
   );
@@ -52,7 +54,7 @@ export default function TeacherFeedbackPage() {
           setFeedbackEntries([]);
           setFetchError(
             getApiErrorMessage(error) ??
-              'Failed to load teacher feedback. Please try again later.',
+              t('pages.feedback.failedLoad'),
           );
         }
       })
@@ -65,7 +67,7 @@ export default function TeacherFeedbackPage() {
     return () => {
       isMounted = false;
     };
-  }, [retryCount]);
+  }, [retryCount, t]);
 
   const handleRetry = () => {
     setIsLoading(true);
@@ -76,7 +78,7 @@ export default function TeacherFeedbackPage() {
   const columns: DataTableColumn<TeacherFeedbackDto>[] = [
     {
       id: 'student',
-      header: 'Student',
+      header: t('common.fields.student'),
       cell: (entry) => (
         <div className="flex items-center gap-3">
           <Avatar
@@ -99,7 +101,7 @@ export default function TeacherFeedbackPage() {
     },
     {
       id: 'generatedBy',
-      header: 'Author',
+      header: t('common.fields.author'),
       cell: (entry) => (
         <div className="flex flex-col">
           <span className="font-medium">
@@ -114,22 +116,22 @@ export default function TeacherFeedbackPage() {
     },
     {
       id: 'curriculum',
-      header: 'Curriculum',
-      cell: (entry) => entry.curriculumName ?? 'General note',
+      header: t('common.fields.curriculum'),
+      cell: (entry) => entry.curriculumName ?? t('pages.feedback.generalNote'),
     },
     {
       id: 'summary',
-      header: 'Summary',
+      header: t('common.fields.summary'),
       accessorKey: 'summary',
       className: 'max-w-md whitespace-normal break-words text-sm',
     },
     {
       id: 'createdAt',
-      header: 'Created At',
+      header: t('common.fields.createdAt'),
       accessorKey: 'createdAt',
       cell: (entry) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {formatFeedbackDate(entry.createdAt)}
+          {formatFeedbackDate(entry.createdAt, i18n.resolvedLanguage)}
         </span>
       ),
     },
@@ -138,8 +140,8 @@ export default function TeacherFeedbackPage() {
   return (
     <div className="w-full min-h-screen bg-white p-8">
       <PageHeader
-        title="Teacher Feedback"
-        description="Review students' academic feedback entries."
+        title={t('pages.feedback.title')}
+        description={t('pages.feedback.description')}
       />
 
       <DataTable
@@ -147,14 +149,14 @@ export default function TeacherFeedbackPage() {
         data={feedbackEntries}
         rowKey="id"
         isLoading={isLoading}
-        loadingMessage="Loading teacher feedback..."
+        loadingMessage={t('pages.feedback.loading')}
         error={
           fetchError ? (
             <div className="flex flex-col items-center justify-center gap-3 py-6">
               <p className="text-sm font-medium">{fetchError}</p>
 
               <Button variant="outline" onClick={handleRetry}>
-                Try again
+                {t('pages.feedback.tryAgain')}
               </Button>
             </div>
           ) : undefined
@@ -163,20 +165,20 @@ export default function TeacherFeedbackPage() {
           searchQuery.trim() ? (
             <div className="flex flex-col items-center justify-center gap-2 py-6 text-muted-foreground">
               <p className="text-sm font-medium">
-                No feedback entries match your search.
+                {t('pages.feedback.emptySearch')}
               </p>
 
               <Button variant="outline" onClick={() => setSearchQuery('')}>
-                Clear search
+                {t('common.actions.clearSearch')}
               </Button>
             </div>
           ) : (
-            'No teacher feedback entries available.'
+            t('pages.feedback.empty')
           )
         }
         search={{
           value: searchQuery,
-          placeholder: 'Search by student, author, or summary...',
+          placeholder: t('pages.feedback.search'),
           onChange: setSearchQuery,
           filter: (entry, query) => {
             const normalized = query.trim().toLowerCase();

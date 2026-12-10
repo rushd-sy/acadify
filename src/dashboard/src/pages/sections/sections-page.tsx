@@ -11,8 +11,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { sectionService } from '@/services/section.service';
 
 import type { SectionDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 export default function SectionsPage() {
+  const { t } = useTranslation();
   const [sections, setSections] = useState<SectionDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export default function SectionsPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<SectionDto>(
-    'Failed to delete the section. Please try again later.',
+    t('pages.sections.failedDelete'),
   );
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export default function SectionsPage() {
 
         if (isMounted) {
           setSections([]);
-          setFetchError('Failed to load sections. Please try again later.');
+          setFetchError(t('pages.sections.failedLoad'));
           setIsLoading(false);
         }
       });
@@ -58,7 +60,7 @@ export default function SectionsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
   const handleEditSection = async (sectionId: number) => {
     try {
@@ -105,17 +107,17 @@ export default function SectionsPage() {
   const columns: DataTableColumn<SectionDto>[] = [
     {
       id: 'name',
-      header: 'Name',
+      header: t('common.fields.name'),
       accessorKey: 'name',
     },
     {
       id: 'academicYear',
-      header: 'Academic Year',
+      header: t('common.fields.academicYear'),
       accessorKey: 'academicYear',
     },
     {
       id: 'gradeId',
-      header: 'Grade',
+      header: t('common.fields.grade'),
       accessorKey: 'gradeId',
     },
   ];
@@ -123,10 +125,10 @@ export default function SectionsPage() {
   return (
     <div className="w-full min-h-screen bg-white p-8">
       <PageHeader
-        title="Sections"
-        description="A list of sections within your institute."
+        title={t('pages.sections.title')}
+        description={t('pages.sections.description')}
         action={{
-          label: 'Add Section',
+          label: t('pages.sections.add'),
           onClick: () => {
             setSelectedSection(null);
             setIsSectionModalOpen(true);
@@ -139,20 +141,20 @@ export default function SectionsPage() {
         data={sections}
         rowKey="id"
         isLoading={isLoading}
-        loadingMessage="Loading sections..."
+        loadingMessage={t('pages.sections.loading')}
         error={fetchError ?? undefined}
-        emptyMessage="No sections available."
+        emptyMessage={t('pages.sections.empty')}
         onRowClick={(section) => navigate(`${section.id}`)}
         actions={(section) => (
           <RowActionsMenu
-            label={`Actions for ${section.name}`}
+            label={t('common.messages.actionsFor', { name: section.name })}
             items={[
               {
-                label: 'Edit',
+                label: t('common.actions.edit'),
                 onSelect: () => handleEditSection(section.id),
               },
               {
-                label: 'Delete',
+                label: t('common.actions.delete'),
                 variant: 'destructive',
                 onSelect: () => openDeleteModal(section),
               },
@@ -163,13 +165,10 @@ export default function SectionsPage() {
 
       <DeleteModal
         open={sectionToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete{' '}
-            <span className="font-semibold">{sectionToDelete?.name}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.section')} ${sectionToDelete?.name ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}

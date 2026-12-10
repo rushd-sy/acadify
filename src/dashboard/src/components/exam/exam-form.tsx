@@ -24,6 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 type ExamFormProps = {
   onCancel: () => void;
@@ -59,40 +61,44 @@ type ScoreRangeErrors = {
   maxScore?: string;
 };
 
-const validateScoreRange = (min: number, max: number): ScoreRangeErrors => {
+const validateScoreRange = (
+  min: number,
+  max: number,
+  t: TFunction,
+): ScoreRangeErrors => {
   const errors: ScoreRangeErrors = {};
 
   if (!Number.isFinite(min)) {
-    errors.minScore = 'Min score is required';
+    errors.minScore = t('forms.exam.minRequired');
   } else if (min < 0) {
-    errors.minScore = 'Min score cannot be negative';
+    errors.minScore = t('forms.exam.minNonnegative');
   }
 
   if (!Number.isFinite(max)) {
-    errors.maxScore = 'Max score is required';
+    errors.maxScore = t('forms.exam.maxRequired');
   } else if (max <= 0) {
-    errors.maxScore = 'Max score must be bigger than 0';
+    errors.maxScore = t('forms.exam.maxPositive');
   }
 
   if (Number.isFinite(min) && Number.isFinite(max) && min >= max) {
-    errors.minScore = 'Min score must be less than max score';
+    errors.minScore = t('forms.exam.minLessThanMax');
   }
 
   return errors;
 };
 
-const validateExamForm = (data: ExamFormData) => {
+const validateExamForm = (data: ExamFormData, t: TFunction) => {
   const errors: Record<string, string> = {};
   if (!data.title.trim()) {
-    errors.title = 'Title is required';
+    errors.title = t('forms.exam.titleRequired');
   }
   if (!Number.isFinite(data.date.getTime())) {
-    errors.date = 'Date is required';
+    errors.date = t('forms.exam.dateRequired');
   }
   if (data.documentUrl && !isValidUrl(data.documentUrl)) {
-    errors.documentUrl = 'Please enter a valid URL';
+    errors.documentUrl = t('common.messages.validUrl');
   }
-  const scoreErrors = validateScoreRange(data.minScore, data.maxScore);
+  const scoreErrors = validateScoreRange(data.minScore, data.maxScore, t);
   Object.assign(errors, scoreErrors);
 
   return errors;
@@ -104,6 +110,7 @@ export function ExamForm({
   onUpdateSuccess,
   onCreateSuccess,
 }: ExamFormProps) {
+  const { t } = useTranslation();
   const [curriculums, setCurriculums] = useState<CurriculumDto[]>([]);
   const [curriculumError, setCurriculumError] = useState('');
 
@@ -121,7 +128,7 @@ export function ExamForm({
         console.error('Failed to fetch curriculums:', error);
 
         if (isMounted) {
-          setCurriculumError('Failed to load curriculums.');
+          setCurriculumError(t('pages.curriculums.failedLoad'));
         }
       }
     };
@@ -131,7 +138,7 @@ export function ExamForm({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
   const examAction = async (
     _prevState: ExamFormState,
@@ -159,7 +166,7 @@ export function ExamForm({
       maxScore,
     };
 
-    const validationErrors = validateExamForm(examData);
+    const validationErrors = validateExamForm(examData, t);
     if (Object.keys(validationErrors).length > 0) {
       return {
         success: false,
@@ -207,7 +214,9 @@ export function ExamForm({
         fieldErrors: {},
         formError:
           getApiErrorMessage(error) ??
-          `Failed to ${action} exam. Please try again later.`,
+          t('common.messages.failedSave', {
+            entity: t('common.entities.exam'),
+          }),
         values: examData,
       };
     }
@@ -225,12 +234,12 @@ export function ExamForm({
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="title">Title</FieldLabel>
+          <FieldLabel htmlFor="title">{t('common.fields.title')}</FieldLabel>
           <Input
             id="title"
             name="title"
             type="text"
-            placeholder="e.g. Mathematics - Midterm Exam"
+            placeholder={t('forms.exam.titlePlaceholder')}
             defaultValue={state.values?.title ?? exam?.title}
             aria-invalid={!!state.fieldErrors.title}
           />
@@ -238,7 +247,7 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="date">Date</FieldLabel>
+          <FieldLabel htmlFor="date">{t('common.fields.date')}</FieldLabel>
           <Input
             id="date"
             name="date"
@@ -250,7 +259,7 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="curriculumId">Curriculum</FieldLabel>
+          <FieldLabel htmlFor="curriculumId">{t('common.fields.curriculum')}</FieldLabel>
           <Select
             name="curriculumId"
             defaultValue={
@@ -266,7 +275,7 @@ export function ExamForm({
               className="w-full"
               aria-invalid={!!state.fieldErrors.curriculumId}
             >
-              <SelectValue placeholder="Select curriculum" />
+              <SelectValue placeholder={t('forms.exam.selectCurriculum')} />
             </SelectTrigger>
 
             <SelectContent>
@@ -282,7 +291,7 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="documentUrl">Document URL</FieldLabel>
+          <FieldLabel htmlFor="documentUrl">{t('common.fields.documentUrl')}</FieldLabel>
           <Input
             id="documentUrl"
             name="documentUrl"
@@ -294,12 +303,12 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="minScore">Min Score</FieldLabel>
+          <FieldLabel htmlFor="minScore">{t('common.fields.minScore')}</FieldLabel>
           <Input
             id="minScore"
             name="minScore"
             type="number"
-            placeholder="e.g. 20"
+            placeholder={t('forms.exam.minPlaceholder')}
             defaultValue={state.values?.minScore ?? exam?.minScore}
             aria-invalid={!!state.fieldErrors.minScore}
           />
@@ -307,12 +316,12 @@ export function ExamForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="maxScore">Max Score</FieldLabel>
+          <FieldLabel htmlFor="maxScore">{t('common.fields.maxScore')}</FieldLabel>
           <Input
             id="maxScore"
             name="maxScore"
             type="number"
-            placeholder="e.g. 100"
+            placeholder={t('forms.exam.maxPlaceholder')}
             defaultValue={state.values?.maxScore ?? exam?.maxScore}
             aria-invalid={!!state.fieldErrors.maxScore}
           />
@@ -324,10 +333,10 @@ export function ExamForm({
 
       <DialogFooter className="pt-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : 'Submit'}
+          {isPending ? <Spinner className="text-black" /> : t('common.actions.submit')}
         </Button>
       </DialogFooter>
     </form>

@@ -12,8 +12,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { studentService } from '@/services/student.service';
 
 import type { StudentDetailsDto, StudentDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 export default function StudentsPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [students, setStudents] = useState<StudentDto[]>([]);
@@ -31,7 +33,7 @@ export default function StudentsPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<StudentDto>(
-    'Failed to delete the student. Please try again later.',
+    t('pages.students.failedDelete'),
   );
 
   useEffect(() => {
@@ -45,14 +47,14 @@ export default function StudentsPage() {
       } catch (error) {
         console.error('Failed to fetch students:', error);
         setStudents([]);
-        setFetchError('Failed to load students. Please try again later.');
+        setFetchError(t('pages.students.failedLoad'));
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchStudents();
-  }, []);
+  }, [t]);
 
   const handleConfirmDelete = async () => {
     await handleDelete(
@@ -81,7 +83,7 @@ export default function StudentsPage() {
   const columns: DataTableColumn<StudentDto>[] = [
     {
       id: 'name',
-      header: 'Name',
+      header: t('common.fields.name'),
       cell: (student) => (
         <div className="flex items-center gap-3">
           <Avatar firstName={student.firstName} lastName={student.lastName} />
@@ -94,7 +96,7 @@ export default function StudentsPage() {
     },
     {
       id: 'email',
-      header: 'Email',
+      header: t('common.fields.email'),
       accessorKey: 'email',
     },
   ];
@@ -102,10 +104,10 @@ export default function StudentsPage() {
   return (
     <div className="w-full min-h-screen bg-white p-8">
       <PageHeader
-        title="Students"
-        description="A list of registered students."
+        title={t('pages.students.title')}
+        description={t('pages.students.description')}
         action={{
-          label: 'Add Student',
+          label: t('pages.students.add'),
           onClick: () => {
             setStudentToUpdateData(null);
             setIsStudentModalOpen(true);
@@ -118,16 +120,18 @@ export default function StudentsPage() {
         data={students}
         rowKey="userId"
         isLoading={isLoading}
-        loadingMessage="Loading students..."
+        loadingMessage={t('pages.students.loading')}
         error={fetchError ?? undefined}
-        emptyMessage="No students available."
+        emptyMessage={t('pages.students.empty')}
         onRowClick={(student) => navigate(`/students/${student.userId}`)}
         actions={(student) => (
           <RowActionsMenu
-            label={`Actions for ${student.firstName} ${student.lastName}`}
+            label={t('common.messages.actionsFor', {
+              name: `${student.firstName} ${student.lastName}`,
+            })}
             items={[
               {
-                label: 'Edit',
+                label: t('common.actions.edit'),
                 onSelect: async () => {
                   try {
                     const studentDetails = await studentService.getStudentById(
@@ -141,7 +145,7 @@ export default function StudentsPage() {
                 },
               },
               {
-                label: 'Delete',
+                label: t('common.actions.delete'),
                 variant: 'destructive',
                 onSelect: () => openDeleteModal(student),
               },
@@ -152,13 +156,10 @@ export default function StudentsPage() {
 
       <DeleteModal
         open={studentToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete{' '}
-            <span className="font-semibold">{studentToDelete?.firstName}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.student')} ${studentToDelete?.firstName ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}

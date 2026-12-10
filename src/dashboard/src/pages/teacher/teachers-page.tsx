@@ -12,8 +12,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { teacherService } from '@/services/teacher.service';
 
 import type { TeacherDetailsDto, TeacherDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 export default function TeachersPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [teachers, setTeachers] = useState<TeacherDto[]>([]);
@@ -31,7 +33,7 @@ export default function TeachersPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<TeacherDto>(
-    'Failed to delete the teacher. Please try again later.',
+    t('pages.teachers.failedDelete'),
   );
 
   useEffect(() => {
@@ -46,14 +48,14 @@ export default function TeachersPage() {
       } catch (error) {
         console.error('Failed to fetch teachers:', error);
         setTeachers([]);
-        setFetchError('Failed to load teachers. Please try again later.');
+        setFetchError(t('pages.teachers.failedLoad'));
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchTeachers();
-  }, []);
+  }, [t]);
 
   const handleConfirmDelete = async () => {
     await handleDelete(
@@ -81,7 +83,7 @@ export default function TeachersPage() {
   const columns: DataTableColumn<TeacherDto>[] = [
     {
       id: 'name',
-      header: 'Name',
+      header: t('common.fields.name'),
       cell: (teacher) => (
         <div className="flex items-center gap-3">
           <Avatar firstName={teacher.firstName} lastName={teacher.lastName} />
@@ -94,12 +96,12 @@ export default function TeachersPage() {
     },
     {
       id: 'email',
-      header: 'Email',
+      header: t('common.fields.email'),
       accessorKey: 'email',
     },
     {
       id: 'degree',
-      header: 'Degree',
+      header: t('common.fields.degree'),
       accessorKey: 'degree',
     },
   ];
@@ -107,10 +109,10 @@ export default function TeachersPage() {
   return (
     <div className="w-full min-h-screen bg-white p-8">
       <PageHeader
-        title="Teachers"
-        description="A list of registered teachers."
+        title={t('pages.teachers.title')}
+        description={t('pages.teachers.description')}
         action={{
-          label: 'Add Teacher',
+          label: t('pages.teachers.add'),
           onClick: () => {
             setTeacherToEditData(null);
             setIsTeacherModalOpen(true);
@@ -123,16 +125,18 @@ export default function TeachersPage() {
         data={teachers}
         rowKey="userId"
         isLoading={isLoading}
-        loadingMessage="Loading teachers..."
+        loadingMessage={t('pages.teachers.loading')}
         error={fetchError ?? undefined}
-        emptyMessage="No teachers available."
+        emptyMessage={t('pages.teachers.empty')}
         onRowClick={(teacher) => navigate(`/teachers/${teacher.userId}`)}
         actions={(teacher) => (
           <RowActionsMenu
-            label={`Actions for ${teacher.firstName} ${teacher.lastName}`}
+            label={t('common.messages.actionsFor', {
+              name: `${teacher.firstName} ${teacher.lastName}`,
+            })}
             items={[
               {
-                label: 'Edit',
+                label: t('common.actions.edit'),
                 onSelect: async () => {
                   try {
                     const teacherDetails = await teacherService.getTeacherById(
@@ -147,7 +151,7 @@ export default function TeachersPage() {
                 },
               },
               {
-                label: 'Delete',
+                label: t('common.actions.delete'),
                 variant: 'destructive',
                 onSelect: () => openDeleteModal(teacher),
               },
@@ -158,16 +162,10 @@ export default function TeachersPage() {
 
       <DeleteModal
         open={teacherToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete{' '}
-            <span className="font-semibold">
-              {teacherToDelete?.firstName} {teacherToDelete?.lastName}
-            </span>
-            ?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.teacher')} ${teacherToDelete?.firstName ?? ''} ${teacherToDelete?.lastName ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}

@@ -14,8 +14,10 @@ import UpdateStudentModal from '@/components/student/student-modal';
 import { studentService } from '@/services/student.service';
 import type { StudentDetailsDto } from 'dtos';
 import { useDeleteModal } from '@/hooks/use-delete-modal';
+import { useTranslation } from 'react-i18next';
 
 export default function StudentsDetailsPage() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -34,18 +36,20 @@ export default function StudentsDetailsPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<StudentDetailsDto>(
-    'Failed to delete the student. Please try again later.',
+    t('pages.students.failedDelete'),
   );
   useEffect(() => {
     const fetchStudent = async () => {
       if (!id) {
-        setFetchError('Student ID is missing.');
+        setFetchError(t('pages.students.missingId'));
         setIsLoading(false);
         return;
       }
 
       if (!Number.isInteger(userId) || userId <= 0) {
-        setFetchError('Invalid student ID.');
+        setFetchError(t('common.messages.invalidId', {
+          entity: t('common.entities.student'),
+        }));
         setIsLoading(false);
         return;
       }
@@ -59,14 +63,14 @@ export default function StudentsDetailsPage() {
       } catch (error) {
         console.error('Failed to fetch student:', error);
         setStudent(null);
-        setFetchError('Failed to load student. Please try again later.');
+        setFetchError(t('pages.students.failedLoadDetails'));
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchStudent();
-  }, [id, userId]);
+  }, [id, userId, t]);
 
   const handleConfirmDelete = async () => {
     await handleDelete(
@@ -79,7 +83,7 @@ export default function StudentsDetailsPage() {
   };
 
   if (isLoading) {
-    return <div className="mt-20 text-center text-2xl">Loading student...</div>;
+    return <div className="mt-20 text-center text-2xl">{t('pages.students.loadingDetails')}</div>;
   }
 
   if (fetchError) {
@@ -91,7 +95,7 @@ export default function StudentsDetailsPage() {
   }
 
   if (!student) {
-    return <div className="mt-20 text-center text-2xl">Student Not Found</div>;
+    return <div className="mt-20 text-center text-2xl">{t('pages.students.notFound')}</div>;
   }
 
   const handleUpdateSuccess = (updatedStudent: StudentDetailsDto) => {
@@ -103,7 +107,7 @@ export default function StudentsDetailsPage() {
       <Card className="border-0 shadow-none">
         <CardHeader className="border-b bg-white pb-6 px-0">
           <CardTitle className="mx-auto text-2xl font-bold">
-            Student Details
+            {t('pages.students.details')}
           </CardTitle>
         </CardHeader>
 
@@ -111,21 +115,21 @@ export default function StudentsDetailsPage() {
           <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                First Name
+                {t('common.fields.firstName')}
               </span>
               <span className="text-lg font-semibold">{student.firstName}</span>
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                Second Name
+                {t('common.fields.lastName')}
               </span>
               <span className="text-lg font-semibold">{student.lastName}</span>
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                Phone Number
+                {t('common.fields.phoneNumber')}
               </span>
               <span className="text-lg font-semibold">
                 {student.phoneNumber}
@@ -133,7 +137,7 @@ export default function StudentsDetailsPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium text-gray-500">Email</span>
+              <span className="text-sm font-medium text-gray-500">{t('common.fields.email')}</span>
               <span className="text-lg font-semibold">{student.email}</span>
             </div>
           </div>
@@ -141,24 +145,21 @@ export default function StudentsDetailsPage() {
 
         <CardFooter className="flex justify-end gap-3 border-t bg-gray-50/50 pt-6">
           <Button variant="secondary" onClick={() => setIsUpdateOpen(true)}>
-            Edit
+            {t('common.actions.edit')}
           </Button>
 
           <Button variant="secondary" onClick={() => openDeleteModal(student)}>
-            Delete
+            {t('common.actions.delete')}
           </Button>
         </CardFooter>
       </Card>
 
       <DeleteModal
         open={studentToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete{' '}
-            <span className="font-semibold">{studentToDelete?.firstName}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.student')} ${studentToDelete?.firstName ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}

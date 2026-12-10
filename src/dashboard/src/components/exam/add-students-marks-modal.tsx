@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, FileText, Search, User, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type {
   ExamDto,
   ExamSectionDto,
@@ -60,6 +61,7 @@ function AddStudentsMarksContent({
   onSaveMarks,
   onClose,
 }: AddStudentsMarksContentProps) {
+  const { t } = useTranslation();
   const [section, setSection] = useState<SectionDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ function AddStudentsMarksContent({
         if (isMounted) {
           setFetchError(
             getApiErrorMessage(error) ??
-              'Failed to load section students. Please try again.',
+              t('forms.marks.failedLoad'),
           );
         }
       } finally {
@@ -105,7 +107,7 @@ function AddStudentsMarksContent({
     return () => {
       isMounted = false;
     };
-  }, [examSection.sectionId, reloadTrigger]);
+  }, [examSection.sectionId, reloadTrigger, t]);
 
   const students = useMemo(() => section?.students ?? [], [section]);
 
@@ -140,13 +142,13 @@ function AddStudentsMarksContent({
     const errors: Record<number, string> = {};
     for (const student of students) {
       const rawValue = draftMarks[student.studentId] ?? '';
-      const error = validateMarkInput(rawValue, exam.maxScore);
+      const error = validateMarkInput(rawValue, exam.maxScore, t);
       if (error) {
         errors[student.studentId] = error;
       }
     }
     return errors;
-  }, [students, draftMarks, exam.maxScore]);
+  }, [students, draftMarks, exam.maxScore, t]);
 
   const hasValidationErrors = Object.keys(validationErrors).length > 0;
 
@@ -165,7 +167,7 @@ function AddStudentsMarksContent({
   const sectionDisplayName =
     examSection.sectionName ??
     section?.name ??
-    `Section #${examSection.sectionId}`;
+    t('common.formats.sectionId', { id: examSection.sectionId });
 
   const handleMarkChange = useCallback((studentId: number, value: string) => {
     setSaveError(null);
@@ -211,7 +213,7 @@ function AddStudentsMarksContent({
     } catch (error: unknown) {
       setSaveError(
         getApiErrorMessage(error) ??
-          'Failed to save student marks. Please try again.',
+          t('forms.marks.failedSave'),
       );
     } finally {
       setIsSaving(false);
@@ -220,12 +222,12 @@ function AddStudentsMarksContent({
 
   return (
     <>
-      <DialogHeader className="pr-8">
+      <DialogHeader className="pe-8">
         <DialogTitle className="text-xl font-bold text-foreground">
-          Add Students Marks
+          {t('forms.marks.title')}
         </DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
-          Enter the exam marks for all students in this section.
+          {t('forms.marks.description')}
         </DialogDescription>
       </DialogHeader>
 
@@ -245,16 +247,16 @@ function AddStudentsMarksContent({
                 <>
                   {' '}
                   • {totalStudents}{' '}
-                  {totalStudents === 1 ? 'Student' : 'Students'}
+                  {t('forms.marks.students', { count: totalStudents })}
                 </>
               )}
             </p>
           </div>
         </div>
 
-        <div className="sm:border-l sm:border-border sm:pl-4">
+        <div className="sm:border-s sm:border-border sm:ps-4">
           <span className="inline-flex items-center rounded-md bg-secondary/75 px-3 py-1 text-xs font-semibold text-foreground">
-            Max score: {exam.maxScore}
+            {t('forms.marks.maxScore', { score: exam.maxScore })}
           </span>
         </div>
       </div>
@@ -264,7 +266,7 @@ function AddStudentsMarksContent({
         <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-xl border border-border bg-white p-8">
           <Spinner />
           <p className="text-sm text-muted-foreground" role="status">
-            Loading section students...
+            {t('forms.marks.loading')}
           </p>
         </div>
       ) : fetchError ? (
@@ -272,42 +274,42 @@ function AddStudentsMarksContent({
           <AlertCircle className="size-8 text-destructive" />
           <div className="space-y-1">
             <p className="text-sm font-semibold text-destructive">
-              Unable to load students
+              {t('forms.marks.loadFailedTitle')}
             </p>
             <p className="text-xs text-muted-foreground">{fetchError}</p>
           </div>
           <Button type="button" variant="secondary" onClick={handleRetry}>
-            Try Again
+            {t('common.actions.tryAgain')}
           </Button>
         </div>
       ) : totalStudents === 0 ? (
         <div className="flex min-h-[260px] flex-col items-center justify-center gap-1 rounded-xl border border-border bg-white p-8 text-center">
           <p className="text-sm font-medium text-foreground">
-            No students enrolled in this section.
+            {t('forms.marks.empty')}
           </p>
           <p className="text-xs text-muted-foreground">
-            Add students to {sectionDisplayName} before entering marks.
+            {t('forms.marks.emptyHint', { section: sectionDisplayName })}
           </p>
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           {/* Search Input */}
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70" />
+            <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground/70" />
             <Input
               type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search students..."
-              aria-label="Search students by name or student ID"
-              className="h-9 bg-white pl-9 pr-8"
+              placeholder={t('forms.marks.search')}
+              aria-label={t('forms.marks.searchAria')}
+              className="h-9 bg-white ps-9 pe-8"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
+                className="absolute top-1/2 end-2.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                aria-label={t('forms.marks.clearSearch')}
               >
                 <X className="size-3.5" />
               </button>
@@ -318,7 +320,7 @@ function AddStudentsMarksContent({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs sm:text-sm">
               <span className="font-semibold text-foreground">
-                Marks entered
+                {t('forms.marks.progress')}
               </span>
               <span className="font-medium tabular-nums text-foreground">
                 {enteredCount} / {totalStudents}
@@ -326,14 +328,14 @@ function AddStudentsMarksContent({
             </div>
             <div
               role="progressbar"
-              aria-label="Marks entered progress"
+              aria-label={t('forms.marks.progress')}
               aria-valuemin={0}
               aria-valuemax={totalStudents}
               aria-valuenow={enteredCount}
               className="h-2.5 w-full overflow-hidden rounded-full bg-secondary/60"
             >
               <div
-                className="h-full rounded-full bg-primary transition-all duration-200"
+                className="h-full rounded-full bg-primary transition-all duration-200 rtl:ms-auto"
                 style={{ width: `${progressPercentage}%` }}
               />
             </div>
@@ -349,10 +351,10 @@ function AddStudentsMarksContent({
                       #
                     </TableHead>
                     <TableHead className="text-xs font-semibold text-muted-foreground">
-                      Student
+                      {t('common.fields.student')}
                     </TableHead>
-                    <TableHead className="w-40 pr-4 text-right text-xs font-semibold text-muted-foreground">
-                      Mark / {exam.maxScore}
+                    <TableHead className="w-40 pe-4 text-end text-xs font-semibold text-muted-foreground">
+                      {t('common.fields.mark')} / {exam.maxScore}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -362,7 +364,9 @@ function AddStudentsMarksContent({
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={3} className="py-10 text-center">
                         <p className="text-sm font-medium text-foreground">
-                          No students match &ldquo;{searchQuery.trim()}&rdquo;.
+                          {t('forms.marks.noMatch', {
+                            query: searchQuery.trim(),
+                          })}
                         </p>
                         <Button
                           type="button"
@@ -370,7 +374,7 @@ function AddStudentsMarksContent({
                           onClick={() => setSearchQuery('')}
                           className="mt-1 h-auto p-0 text-xs"
                         >
-                          Clear search
+                          {t('common.actions.clearSearch')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -408,7 +412,7 @@ function AddStudentsMarksContent({
                               </div>
                             </TableCell>
 
-                            <TableCell className="pr-4 text-right">
+                            <TableCell className="pe-4 text-end">
                               <div className="inline-flex flex-col items-end gap-1">
                                 <input
                                   type="number"
@@ -416,7 +420,9 @@ function AddStudentsMarksContent({
                                   max={exam.maxScore}
                                   step="0.01"
                                   placeholder="—"
-                                  aria-label={`Mark for ${fullName}`}
+                                  aria-label={t('forms.marks.markFor', {
+                                    name: fullName,
+                                  })}
                                   aria-invalid={Boolean(inputError)}
                                   value={rawValue}
                                   onChange={(event) =>
@@ -459,7 +465,9 @@ function AddStudentsMarksContent({
               >
                 <Check className="size-3 stroke-[3]" />
               </span>
-              <span className="w-24 text-muted-foreground">Entered</span>
+              <span className="w-24 text-muted-foreground">
+                {t('forms.marks.entered')}
+              </span>
               <span className="font-semibold tabular-nums text-foreground">
                 {enteredCount}
               </span>
@@ -470,7 +478,9 @@ function AddStudentsMarksContent({
                 aria-hidden="true"
                 className="size-4 shrink-0 rounded-full border border-muted-foreground/45 bg-white"
               />
-              <span className="w-24 text-muted-foreground">Remaining</span>
+              <span className="w-24 text-muted-foreground">
+                {t('forms.marks.remaining')}
+              </span>
               <span className="font-semibold tabular-nums text-foreground">
                 {remainingCount}
               </span>
@@ -492,7 +502,7 @@ function AddStudentsMarksContent({
           onClick={onClose}
           disabled={isSaving}
         >
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
 
         <Button
@@ -507,7 +517,7 @@ function AddStudentsMarksContent({
             isSaving
           }
         >
-          {isSaving ? 'Saving...' : 'Save Marks'}
+          {isSaving ? t('forms.marks.saving') : t('common.actions.saveMarks')}
         </Button>
       </DialogFooter>
     </>

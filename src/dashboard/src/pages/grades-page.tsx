@@ -10,8 +10,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { gradeService } from '@/services/grade.service';
 
 import type { GradeDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 export default function GradePage() {
+  const { t } = useTranslation();
   const [grades, setGrades] = useState<GradeDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export default function GradePage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<GradeDto>(
-    'Failed to delet the grade. Please try again later.',
+    t('pages.grades.failedDelete'),
   );
 
   useEffect(() => {
@@ -39,14 +41,14 @@ export default function GradePage() {
         setGrades(data);
       } catch (error) {
         console.error('Failed to load grades:', error);
-        setFetchError('Failed to load grades. Please try again.');
+        setFetchError(t('pages.grades.failedLoad'));
       } finally {
         setIsLoading(false);
       }
     };
 
     loadGrades();
-  }, []);
+  }, [t]);
 
   const handleGradeSaved = (savedGrade: GradeDto) => {
     if (gradeToEdit) {
@@ -75,12 +77,12 @@ export default function GradePage() {
   const columns: DataTableColumn<GradeDto>[] = [
     {
       id: 'id',
-      header: 'ID',
+      header: t('common.fields.id'),
       accessorKey: 'id',
     },
     {
       id: 'name',
-      header: 'Grade Name',
+      header: t('forms.grade.name'),
       accessorKey: 'name',
     },
   ];
@@ -89,10 +91,10 @@ export default function GradePage() {
     <>
       <div className="w-full min-h-screen bg-white p-8">
         <PageHeader
-          title="Grades"
-          description="A list of available grades."
+          title={t('pages.grades.title')}
+          description={t('pages.grades.description')}
           action={{
-            label: 'Add Grade',
+            label: t('pages.grades.add'),
             onClick: () => {
               setGradeToEdit(null);
               setIsGradeModalOpen(true);
@@ -105,22 +107,22 @@ export default function GradePage() {
           data={grades}
           rowKey="id"
           isLoading={isLoading}
-          loadingMessage="Loading grades..."
+          loadingMessage={t('pages.grades.loading')}
           error={fetchError ?? undefined}
-          emptyMessage="No grades available."
+          emptyMessage={t('pages.grades.empty')}
           actions={(grade) => (
             <RowActionsMenu
-              label={`Actions for ${grade.name}`}
+              label={t('common.messages.actionsFor', { name: grade.name })}
               items={[
                 {
-                  label: 'Edit',
+                  label: t('common.actions.edit'),
                   onSelect: () => {
                     setGradeToEdit(grade);
                     setIsGradeModalOpen(true);
                   },
                 },
                 {
-                  label: 'Delete',
+                  label: t('common.actions.delete'),
                   variant: 'destructive',
                   onSelect: () => openDeleteModal(grade),
                 },
@@ -143,13 +145,10 @@ export default function GradePage() {
 
       <DeleteModal
         open={gradeToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete{' '}
-            <span className="font-semibold">{gradeToDelete?.name}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.grade')} ${gradeToDelete?.name ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}

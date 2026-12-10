@@ -1,8 +1,12 @@
 import { useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function useDeleteModal<T>(
-  errorMessage: string = 'Failed to delete this item.',
+  errorMessageOverride?: string,
 ) {
+  const { t } = useTranslation();
+  const errorMessage =
+    errorMessageOverride ?? t('common.messages.failedDelete');
   const [itemToDelete, setItemToDelete] = useState<T | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();

@@ -1,6 +1,7 @@
 import { CurriculumForm } from './curriculum-form';
 import type { CurriculumDto } from 'dtos';
 import { FormDialog } from '../ui/form-dialog';
+import { useTranslation } from 'react-i18next';
 
 type CurriculumModalProps = {
   open: boolean;
@@ -17,15 +18,16 @@ export default function CurriculumModal({
   onUpdateSuccess,
   onCreateSuccess,
 }: CurriculumModalProps) {
+  const { t } = useTranslation();
   return (
     <FormDialog
       open={open}
       onClose={onClose}
-      title={curriculum ? 'Update Curriculum' : 'Create Curriculum'}
+      title={t(curriculum ? 'forms.curriculum.updateTitle' : 'forms.curriculum.createTitle')}
       description={
         curriculum
-          ? 'Update the curriculum details and save your changes.'
-          : 'Fill in the details below to add a new curriculum to the system.'
+          ? t('forms.curriculum.updateDescription')
+          : t('forms.curriculum.createDescription')
       }
     >
       <CurriculumForm

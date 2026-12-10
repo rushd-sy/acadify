@@ -1,6 +1,7 @@
 import type { TeacherDetailsDto, TeacherDto } from 'dtos';
 import { TeacherForm } from './teacher-form';
 import { FormDialog } from '../ui/form-dialog';
+import { useTranslation } from 'react-i18next';
 
 type TeacherModalProps = {
   open: boolean;
@@ -17,15 +18,16 @@ export default function TeacherModal({
   onCreateSuccess,
   onClose,
 }: TeacherModalProps) {
+  const { t } = useTranslation();
   return (
     <FormDialog
       open={open}
       onClose={onClose}
-      title={teacher ? 'Update Teacher' : 'Create Teacher'}
+      title={t(teacher ? 'forms.teacher.updateTitle' : 'forms.teacher.createTitle')}
       description={
         teacher
-          ? 'Update the teacher details and save your changes.'
-          : 'Fill in the details below to add a new teacher to the system.'
+          ? t('forms.teacher.updateDescription')
+          : t('forms.teacher.createDescription')
       }
     >
       <TeacherForm

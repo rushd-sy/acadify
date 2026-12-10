@@ -3,14 +3,16 @@ import { Navigate, Outlet } from 'react-router-dom';
 import LeftNavbar from './LeftNavbar';
 import UpperNavbar from './UpperNavbar';
 import { useAuth } from '../providers/auth.context';
+import { useTranslation } from 'react-i18next';
 
 export default function SharedLayout() {
+  const { t } = useTranslation();
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <h2 className="text-xl font-bold">Loading...</h2>
+        <h2 className="text-xl font-bold">{t('common.loading')}</h2>
       </div>
     );
   }

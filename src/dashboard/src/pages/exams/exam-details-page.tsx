@@ -21,8 +21,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { examService } from '@/services/exam.service';
 import type { ExamDto, ExamSectionDto } from 'dtos';
 import AssignSectionsModal from '@/components/exam/assign-sections.modal';
+import { useTranslation } from 'react-i18next';
 
 export default function ExamDetailsPage() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const examId = useNumericParam('id');
   const [exam, setExam] = useState<ExamDto | null>(null);
@@ -45,7 +47,7 @@ export default function ExamDetailsPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<ExamDto>(
-    'Failed to delete the exam. Please try again later.',
+    t('pages.exams.failedDelete'),
   );
 
   const {
@@ -56,7 +58,7 @@ export default function ExamDetailsPage() {
     closeDeleteModal: closeRemoveSectionModal,
     handleDelete: handleRemoveSection,
   } = useDeleteModal<ExamSectionDto>(
-    'Failed to remove the section from this exam. Please try again later.',
+    t('pages.sections.failedDelete'),
   );
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function ExamDetailsPage() {
     const loadExamData = async () => {
       if (!examId) {
         if (isMounted) {
-          setFetchError('Invalid exam ID.');
+          setFetchError(t('pages.exams.invalidId'));
           setIsLoading(false);
         }
         return;
@@ -85,7 +87,7 @@ export default function ExamDetailsPage() {
         setExam(examResult.value);
       } else {
         console.error('Failed to load exam details:', examResult.reason);
-        setFetchError('Failed to load exam details. Please try again later.');
+        setFetchError(t('pages.exams.failedLoadDetails'));
       }
 
       if (sectionsResult.status === 'fulfilled') {
@@ -96,7 +98,7 @@ export default function ExamDetailsPage() {
           sectionsResult.reason,
         );
         setSectionsError(
-          'Failed to load assigned sections. Please try again later.',
+          t('pages.exams.failedLoadSections'),
         );
       }
 
@@ -108,7 +110,7 @@ export default function ExamDetailsPage() {
     return () => {
       isMounted = false;
     };
-  }, [examId]);
+  }, [examId, t]);
 
   const handleConfirmDelete = async () => {
     if (!exam) return;
@@ -142,10 +144,12 @@ export default function ExamDetailsPage() {
 
     return assignedSections.filter((s) => {
       const sectionName = (
-        s.sectionName ?? `Section #${s.sectionId}`
+        s.sectionName ?? t('common.formats.sectionId', { id: s.sectionId })
       ).toLowerCase();
       const academicYear = (s.academicYear ?? '').toLowerCase();
-      const grade = s.gradeId !== undefined ? `grade ${s.gradeId}` : '';
+      const grade = s.gradeId !== undefined
+        ? t('common.formats.gradeId', { id: s.gradeId }).toLowerCase()
+        : '';
       const gradeNumber = s.gradeId !== undefined ? String(s.gradeId) : '';
 
       return (
@@ -155,7 +159,7 @@ export default function ExamDetailsPage() {
         gradeNumber.includes(query)
       );
     });
-  }, [assignedSections, searchQuery]);
+  }, [assignedSections, searchQuery, t]);
 
   const handleAssignSuccess = async (): Promise<void> => {
     if (!examId) return;
@@ -165,7 +169,7 @@ export default function ExamDetailsPage() {
       setAssignedSections(sections);
       setSectionsError(null);
     } catch {
-      setSectionsError('Sections assigned, but the list failed to refresh.');
+      setSectionsError(t('pages.exams.failedRefreshSections'));
     }
   };
 
@@ -187,7 +191,7 @@ export default function ExamDetailsPage() {
             onClick={() => navigate('/exams')}
             className="mt-4"
           >
-            Back to Exams
+            {t('pages.exams.backToExams')}
           </Button>
         </div>
       </div>
@@ -209,10 +213,10 @@ export default function ExamDetailsPage() {
           <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                Exam Date
+                {t('common.fields.date')}
               </span>
               <span className="text-lg font-semibold">
-                {new Date(exam.date).toLocaleDateString(undefined, {
+                {new Date(exam.date).toLocaleDateString(i18n.resolvedLanguage, {
                   year: 'numeric',
                   month: 'short',
                   day: 'numeric',
@@ -222,25 +226,27 @@ export default function ExamDetailsPage() {
 
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                Passing / Max Score
+                {t('common.fields.passingMaxScore')}
               </span>
               <span className="text-lg font-semibold">
-                {exam.minScore} / {exam.maxScore} pts
+                {exam.minScore} / {exam.maxScore} {t('common.units.points')}
               </span>
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                Curriculum
+                {t('common.fields.curriculum')}
               </span>
               <span className="text-lg font-semibold">
-                {exam.curriculumId ? `Curriculum #${exam.curriculumId}` : '—'}
+                {exam.curriculumId
+                  ? t('common.formats.curriculumId', { id: exam.curriculumId })
+                  : '—'}
               </span>
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
-                Assessment Sheet
+                {t('common.fields.assessmentSheet')}
               </span>
               <span className="text-lg font-semibold">
                 {exam.documentUrl ? (
@@ -250,12 +256,12 @@ export default function ExamDetailsPage() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-primary underline underline-offset-4 hover:text-primary/80"
                   >
-                    View document
+                    {t('pages.exams.viewDocument')}
                     <ExternalLink className="size-3.5" />
                   </a>
                 ) : (
                   <span className="text-gray-400 font-normal text-base">
-                    No document attached
+                    {t('pages.exams.noDocument')}
                   </span>
                 )}
               </span>
@@ -266,11 +272,11 @@ export default function ExamDetailsPage() {
         <CardFooter className="flex justify-end gap-3 border-t bg-gray-50/50 pt-6">
           <Button variant="secondary" onClick={() => setIsEditModalOpen(true)}>
             <Pencil className="size-4" />
-            Edit Exam
+            {t('pages.exams.edit')}
           </Button>
 
           <Button variant="secondary" onClick={() => openDeleteModal(exam)}>
-            Delete
+            {t('common.actions.delete')}
           </Button>
         </CardFooter>
       </Card>
@@ -280,36 +286,37 @@ export default function ExamDetailsPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-2xl font-bold">
-                Assigned Sections ({displayedSections.length})
+                {t('pages.exams.assignedSections', {
+                  count: displayedSections.length,
+                })}
               </CardTitle>
               <CardDescription className="mt-1 text-sm text-gray-500">
-                List of sections taking this assessment and their respective
-                schedules.
+                {t('pages.exams.assignedSectionsDescription')}
               </CardDescription>
             </div>
 
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
               <Button onClick={() => setIsAssignModalOpen(true)}>
-                Assign Sections
+                {t('common.actions.assignSections')}
               </Button>
 
               <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
 
                 <input
                   type="text"
-                  placeholder="Filter sections..."
+                  placeholder={t('pages.exams.filterSections')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-md border border-gray-200 bg-white py-1.5 pl-9 pr-8 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none"
+                  className="w-full rounded-md border border-gray-200 bg-white py-1.5 ps-9 pe-8 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none"
                 />
 
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-xs text-gray-400 hover:text-gray-600"
-                    aria-label="Clear search"
+                    className="absolute end-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-xs text-gray-400 hover:text-gray-600"
+                    aria-label={t('common.actions.clearSearch')}
                   >
                     ✕
                   </button>
@@ -328,13 +335,13 @@ export default function ExamDetailsPage() {
             <div className="py-12 text-center text-gray-500">
               <p className="text-base font-medium">
                 {searchQuery
-                  ? 'No sections match your search query.'
-                  : 'No sections assigned to this exam.'}
+                  ? t('pages.exams.noMatchingSections')
+                  : t('pages.exams.noAssignedSections')}
               </p>
               <p className="mt-1 text-sm text-gray-400">
                 {searchQuery
-                  ? 'Try clearing your search query.'
-                  : 'Use the assignment action to link class sections.'}
+                  ? t('pages.exams.clearSearchHint')
+                  : t('pages.exams.assignHint')}
               </p>
               {searchQuery && (
                 <Button
@@ -342,7 +349,7 @@ export default function ExamDetailsPage() {
                   onClick={() => setSearchQuery('')}
                   className="mt-3 text-xs"
                 >
-                  Clear Search
+                  {t('common.actions.clearSearch')}
                 </Button>
               )}
             </div>
@@ -363,13 +370,10 @@ export default function ExamDetailsPage() {
 
       <DeleteModal
         open={examToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete the exam{' '}
-            <span className="font-semibold">{examToDelete?.title}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.exam')} ${examToDelete?.title ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}
@@ -378,17 +382,13 @@ export default function ExamDetailsPage() {
 
       <DeleteModal
         open={sectionToDelete !== null}
-        title="Remove Assigned Section"
-        message={
-          <>
-            Are you sure you want to remove{' '}
-            <span className="font-semibold">
-              {sectionToDelete?.sectionName ??
-                `Section #${sectionToDelete?.sectionId}`}
-            </span>{' '}
-            from <span className="font-semibold">{exam.title}</span>?
-          </>
-        }
+        title={t('pages.exams.removeAssignedSection')}
+        message={t('pages.exams.removeSectionConfirmation', {
+          section:
+            sectionToDelete?.sectionName ??
+            t('common.formats.sectionId', { id: sectionToDelete?.sectionId }),
+          exam: exam.title,
+        })}
         onConfirm={handleConfirmRemoveSection}
         onClose={closeRemoveSectionModal}
         isLoading={isRemovingSection}
