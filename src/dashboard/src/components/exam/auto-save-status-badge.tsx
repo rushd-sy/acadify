@@ -56,7 +56,7 @@ export function AutoSaveStatusBadge({
         role="status"
       >
         <AlertTriangle className="size-3.5 text-amber-700" />
-        <span>Cleared fields keep saved marks</span>
+        <span>Empty fields restore saved marks on blur</span>
       </div>
     );
   }

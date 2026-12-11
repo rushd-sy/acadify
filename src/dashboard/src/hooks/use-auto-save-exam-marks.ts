@@ -6,6 +6,7 @@ import {
   buildDraftMarksFromSaved,
   getModifiedValidMarks,
   getUnsavedChangesState,
+  normalizeSavedMark,
   validateMarkInput,
 } from '@/utils/exam-mark.util';
 
@@ -38,6 +39,8 @@ export function useAutoSaveExamMarks({
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
   const isMountedRef = useRef(true);
+  const draftRevisionRef = useRef(0);
+  const discardRequestedRef = useRef(false);
 
   useEffect(() => {
     studentsRef.current = students;
@@ -68,6 +71,8 @@ export function useAutoSaveExamMarks({
   const initializeMarks = useCallback(
     (initialSavedMarks: Record<number, number>) => {
       clearDebounceTimer();
+      discardRequestedRef.current = false;
+      draftRevisionRef.current = 0;
 
       const initialDraft = buildDraftMarksFromSaved(initialSavedMarks);
       savedMarksRef.current = initialSavedMarks;
@@ -82,94 +87,123 @@ export function useAutoSaveExamMarks({
     [clearDebounceTimer],
   );
 
-  const flushPendingMarks = useCallback(async (): Promise<boolean> => {
-    clearDebounceTimer();
+  const flushPendingMarks = useCallback(
+    async function flushMarks(): Promise<boolean> {
+      clearDebounceTimer();
 
-    if (inFlightPromiseRef.current) {
-      return inFlightPromiseRef.current;
-    }
+      if (inFlightPromiseRef.current) {
+        return inFlightPromiseRef.current;
+      }
 
-    const runSaveLoop = async (): Promise<boolean> => {
-      while (isMountedRef.current) {
-        const batch = getModifiedValidMarks(
-          studentsRef.current,
-          latestDraftMarksRef.current,
-          savedMarksRef.current,
-          maxScoreRef.current,
-        ).slice(0, MAX_MARKS_PER_REQUEST);
+      const runSaveLoop = async (): Promise<boolean> => {
+        while (isMountedRef.current && !discardRequestedRef.current) {
+          const batch = getModifiedValidMarks(
+            studentsRef.current,
+            latestDraftMarksRef.current,
+            savedMarksRef.current,
+            maxScoreRef.current,
+          ).slice(0, MAX_MARKS_PER_REQUEST);
 
-        if (batch.length === 0) {
-          setSaveStatus((previous) =>
-            saveErrorRef.current !== null
-              ? 'error'
-              : previous === 'idle'
-                ? 'idle'
-                : 'saved',
-          );
-          return saveErrorRef.current === null;
-        }
-
-        setSaveStatus('saving');
-        saveErrorRef.current = null;
-        setSaveError(null);
-
-        try {
-          const savedResponse = await examService.saveSectionMarks(
-            examSectionId,
-            { marks: batch },
-          );
-
-          if (!isMountedRef.current) {
-            return true;
+          if (batch.length === 0) {
+            setSaveStatus((previous) =>
+              saveErrorRef.current !== null
+                ? 'error'
+                : previous === 'idle'
+                  ? 'idle'
+                  : 'saved',
+            );
+            return saveErrorRef.current === null;
           }
 
-          const confirmed = new Map(
-            savedResponse
-              .filter((item) => item.examSectionId === examSectionId)
-              .map((item) => [item.studentId, item.mark]),
-          );
-          if (
-            batch.some((item) => confirmed.get(item.studentId) !== item.mark)
-          ) {
-            throw new Error('The server did not confirm the submitted marks.');
-          }
+          setSaveStatus('saving');
+          saveErrorRef.current = null;
+          setSaveError(null);
+          const requestRevision = draftRevisionRef.current;
 
-          const nextSaved = { ...savedMarksRef.current };
-          for (const item of batch) {
-            nextSaved[item.studentId] = item.mark;
-          }
-          savedMarksRef.current = nextSaved;
-          setSavedMarks(nextSaved);
-        } catch (error: unknown) {
-          if (!isMountedRef.current) {
+          try {
+            const savedResponse = await examService.saveSectionMarks(
+              examSectionId,
+              { marks: batch },
+            );
+
+            if (!isMountedRef.current) {
+              return true;
+            }
+
+            const confirmed = new Map(
+              savedResponse
+                .filter((item) => item.examSectionId === examSectionId)
+                .map((item) => [item.studentId, normalizeSavedMark(item.mark)]),
+            );
+            if (
+              batch.some((item) => confirmed.get(item.studentId) !== item.mark)
+            ) {
+              throw new Error(
+                'The server did not confirm the submitted marks.',
+              );
+            }
+
+            const nextSaved = { ...savedMarksRef.current };
+            for (const item of batch) {
+              nextSaved[item.studentId] = item.mark;
+            }
+            savedMarksRef.current = nextSaved;
+            setSavedMarks(nextSaved);
+          } catch (error: unknown) {
+            if (!isMountedRef.current) {
+              return false;
+            }
+
+            const message =
+              getApiErrorMessage(error) ??
+              'Failed to save student marks. Please try again.';
+            saveErrorRef.current = message;
+            setSaveError(message);
+            setSaveStatus('error');
+
+            // A newer edit must get its own debounced attempt after this failure.
+            // Without another edit, leave failures for explicit Retry instead of
+            // repeatedly retrying an unchanged batch while the API is unavailable.
+            if (
+              !discardRequestedRef.current &&
+              draftRevisionRef.current > requestRevision &&
+              getModifiedValidMarks(
+                studentsRef.current,
+                latestDraftMarksRef.current,
+                savedMarksRef.current,
+                maxScoreRef.current,
+              ).length > 0
+            ) {
+              debounceTimerRef.current = setTimeout(() => {
+                debounceTimerRef.current = null;
+                void flushMarks();
+              }, AUTO_SAVE_DEBOUNCE_MS);
+            }
             return false;
           }
-
-          const message =
-            getApiErrorMessage(error) ??
-            'Failed to save student marks. Please try again.';
-          saveErrorRef.current = message;
-          setSaveError(message);
-          setSaveStatus('error');
-          return false;
         }
-      }
 
-      return true;
-    };
+        return true;
+      };
 
-    const promise = runSaveLoop().finally(() => {
-      if (inFlightPromiseRef.current === promise) {
-        inFlightPromiseRef.current = null;
-      }
-    });
+      const promise = runSaveLoop().finally(() => {
+        if (inFlightPromiseRef.current === promise) {
+          inFlightPromiseRef.current = null;
+        }
+      });
 
-    inFlightPromiseRef.current = promise;
-    return promise;
-  }, [clearDebounceTimer, examSectionId]);
+      inFlightPromiseRef.current = promise;
+      return promise;
+    },
+    [clearDebounceTimer, examSectionId],
+  );
 
   const handleMarkChange = useCallback(
     (studentId: number, value: string) => {
+      if (discardRequestedRef.current) {
+        return;
+      }
+      draftRevisionRef.current += 1;
       const nextDraft = {
         ...latestDraftMarksRef.current,
         [studentId]: value,
@@ -206,8 +240,31 @@ export function useAutoSaveExamMarks({
     [clearDebounceTimer, flushPendingMarks],
   );
 
+  const restoreClearedMarks = useCallback((studentId?: number) => {
+    const nextDraft = { ...latestDraftMarksRef.current };
+    let restored = false;
+    for (const [id, mark] of Object.entries(savedMarksRef.current)) {
+      const savedStudentId = Number(id);
+      if (
+        (studentId === undefined || studentId === savedStudentId) &&
+        (nextDraft[savedStudentId] ?? '').trim() === ''
+      ) {
+        nextDraft[savedStudentId] = String(mark);
+        restored = true;
+      }
+    }
+    if (restored) {
+      draftRevisionRef.current += 1;
+      latestDraftMarksRef.current = nextDraft;
+      setDraftMarks(nextDraft);
+    }
+  }, []);
+
   const flushBeforeClose = useCallback(async () => {
     await flushPendingMarks();
+    // Include marks first persisted by the request we just awaited. Clearing
+    // has no API operation, so it must not trap the user in an unsaved state.
+    restoreClearedMarks();
 
     const currentErrors: Record<number, string> = {};
     for (const student of studentsRef.current) {
@@ -230,7 +287,15 @@ export function useAutoSaveExamMarks({
       saveError: saveErrorRef.current,
       canClose: !summary.hasUnsavedChanges && saveErrorRef.current === null,
     };
-  }, [flushPendingMarks]);
+  }, [flushPendingMarks, restoreClearedMarks]);
+
+  const discardPendingMarks = useCallback(async () => {
+    discardRequestedRef.current = true;
+    clearDebounceTimer();
+    // Stop queued batches, but keep the dialog mounted until a sent request
+    // settles. A request cannot be undone by unmounting the editor.
+    await inFlightPromiseRef.current;
+  }, [clearDebounceTimer]);
 
   return {
     draftMarks,
@@ -239,6 +304,8 @@ export function useAutoSaveExamMarks({
     saveError,
     initializeMarks,
     handleMarkChange,
+    restoreClearedMarks,
+    discardPendingMarks,
     flushPendingMarks,
     flushBeforeClose,
   };

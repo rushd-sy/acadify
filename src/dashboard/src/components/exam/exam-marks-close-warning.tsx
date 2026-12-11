@@ -40,8 +40,8 @@ export function ExamMarksCloseWarning({
               `${warning.clearedExistingCount} cleared ${warning.clearedExistingCount === 1 ? 'field will' : 'fields will'} not overwrite existing saved marks.`}
           </p>
           <p className="text-xs text-amber-900">
-            Discarding only closes without the remaining unsaved changes. Marks
-            already saved will be kept.
+            Closing discards only changes not yet sent. It does not undo saved
+            marks. A failed request may also have reached the server.
           </p>
         </div>
       </div>
@@ -69,7 +69,7 @@ export function ExamMarksCloseWarning({
         <Button
           type="button"
           variant="destructive"
-          className="h-7 px-2.5 text-xs"
+          className="h-7 bg-destructive/80 px-2.5 text-xs"
           onClick={onDiscard}
           disabled={isSaving}
         >

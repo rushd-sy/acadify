@@ -3,6 +3,17 @@ import type { ExamStudentMarkDto, StudentExamMarkItemDto } from 'dtos';
 const MARK_FORMAT_REGEX = /^\d+(\.\d{1,2})?$/;
 export const MAX_DECIMAL_MARK = 999.99;
 
+export function normalizeSavedMark(value: unknown): number | null {
+  if (
+    (typeof value !== 'number' && typeof value !== 'string') ||
+    String(value).trim() === ''
+  ) {
+    return null;
+  }
+  const mark = Number(value);
+  return Number.isFinite(mark) ? mark : null;
+}
+
 export function isValidMarkFormat(rawValue: string): boolean {
   return MARK_FORMAT_REGEX.test(rawValue.trim());
 }
@@ -21,16 +32,13 @@ export function validateMarkInput(
   }
 
   const numericValue = Number(trimmed);
-  if (!Number.isFinite(numericValue) || numericValue < 0) {
-    return 'Mark must be 0 or greater.';
+  if (!Number.isFinite(numericValue)) {
+    return 'Enter a finite mark.';
   }
 
-  if (numericValue > maxScore) {
-    return `Mark cannot exceed ${maxScore}.`;
-  }
-
-  if (numericValue > MAX_DECIMAL_MARK) {
-    return `Mark cannot exceed ${MAX_DECIMAL_MARK}.`;
+  const allowedMax = Math.min(maxScore, MAX_DECIMAL_MARK);
+  if (numericValue > allowedMax) {
+    return `Mark cannot exceed ${allowedMax}.`;
   }
 
   return null;
@@ -46,8 +54,9 @@ export function buildSavedMarksMap(
 
   const saved: Record<number, number> = {};
   for (const item of initialMarks) {
-    if (item.examSectionId === examSectionId && item.mark !== null) {
-      saved[item.studentId] = item.mark;
+    const mark = normalizeSavedMark(item.mark);
+    if (item.examSectionId === examSectionId && mark !== null) {
+      saved[item.studentId] = mark;
     }
   }
   return saved;
@@ -61,15 +70,6 @@ export function buildDraftMarksFromSaved(
     draft[Number(studentId)] = String(mark);
   }
   return draft;
-}
-
-export function buildInitialDraftMarks(
-  examSectionId: number,
-  initialMarks?: ExamStudentMarkDto[],
-): Record<number, string> {
-  return buildDraftMarksFromSaved(
-    buildSavedMarksMap(examSectionId, initialMarks),
-  );
 }
 
 export function getModifiedValidMarks(

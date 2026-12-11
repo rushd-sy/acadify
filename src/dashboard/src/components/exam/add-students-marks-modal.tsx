@@ -22,10 +22,7 @@ import type {
 } from 'dtos';
 
 import { AutoSaveStatusBadge } from './auto-save-status-badge';
-import {
-  ExamMarksCloseWarning,
-  type CloseWarningState,
-} from './exam-marks-close-warning';
+import { ExamMarksCloseWarning } from './exam-marks-close-warning';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -87,9 +84,7 @@ function AddStudentsMarksContent({
   const [searchQuery, setSearchQuery] = useState('');
   const [isClosing, setIsClosing] = useState(false);
   const isClosingRef = useRef(false);
-  const [closeWarning, setCloseWarning] = useState<CloseWarningState | null>(
-    null,
-  );
+  const [showCloseWarning, setShowCloseWarning] = useState(false);
 
   const students = useMemo(() => marksData?.marks ?? [], [marksData]);
   const maxScore = marksData?.maxScore ?? exam.maxScore;
@@ -101,6 +96,8 @@ function AddStudentsMarksContent({
     saveError,
     initializeMarks,
     handleMarkChange,
+    restoreClearedMarks,
+    discardPendingMarks,
     flushPendingMarks,
     flushBeforeClose,
   } = useAutoSaveExamMarks({
@@ -116,7 +113,7 @@ function AddStudentsMarksContent({
       try {
         setIsLoading(true);
         setFetchError(null);
-        setCloseWarning(null);
+        setShowCloseWarning(false);
 
         const data = await examService.getSectionMarks(examSection.id);
 
@@ -232,7 +229,7 @@ function AddStudentsMarksContent({
 
   const onMarkInputChange = useCallback(
     (studentId: number, value: string) => {
-      setCloseWarning(null);
+      setShowCloseWarning(false);
       handleMarkChange(studentId, value);
     },
     [handleMarkChange],
@@ -243,7 +240,7 @@ function AddStudentsMarksContent({
   };
 
   const handleSaveRetry = async () => {
-    setCloseWarning(null);
+    setShowCloseWarning(false);
     await flushPendingMarks();
   };
 
@@ -262,22 +259,30 @@ function AddStudentsMarksContent({
     try {
       const result = await flushBeforeClose();
       if (result.canClose) {
-        setCloseWarning(null);
+        setShowCloseWarning(false);
         onClose();
         return;
       }
 
-      setCloseWarning({
-        pendingValidCount: result.pendingValidCount,
-        invalidCount: result.invalidCount,
-        clearedExistingCount: result.clearedExistingCount,
-        saveError: result.saveError,
-      });
+      setShowCloseWarning(true);
     } finally {
       isClosingRef.current = false;
       setIsClosing(false);
     }
   }, [fetchError, flushBeforeClose, isLoading, onClose, totalStudents]);
+
+  const handleDiscardClose = async () => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    setIsClosing(true);
+    try {
+      await discardPendingMarks();
+      onClose();
+    } finally {
+      isClosingRef.current = false;
+      setIsClosing(false);
+    }
+  };
 
   useImperativeHandle(
     closeHandleRef,
@@ -508,6 +513,9 @@ function AddStudentsMarksContent({
                                       event.target.value,
                                     )
                                   }
+                                  onBlur={() =>
+                                    restoreClearedMarks(student.studentId)
+                                  }
                                   disabled={isClosing}
                                   className={cn(
                                     'h-8 w-28 [appearance:textfield] rounded-lg border bg-white px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
@@ -586,13 +594,13 @@ function AddStudentsMarksContent({
         </div>
       )}
 
-      {closeWarning && (
+      {showCloseWarning && (unsavedState.hasUnsavedChanges || saveError) && (
         <ExamMarksCloseWarning
-          warning={closeWarning}
+          warning={{ ...unsavedState, saveError }}
           isSaving={saveStatus === 'saving' || isClosing}
-          onKeepEditing={() => setCloseWarning(null)}
+          onKeepEditing={() => setShowCloseWarning(false)}
           onRetry={handleSaveRetry}
-          onDiscard={onClose}
+          onDiscard={() => void handleDiscardClose()}
         />
       )}
 

@@ -205,22 +205,17 @@ const seed = async () => {
   for (let i = 0; i < 10; i++) {
     const studentId = i + 11;
     const sectionId = (i % 3) + 1;
-    const startDate = new Date('2026-09-01T00:00:00.000Z');
 
     await prisma.studentSection.upsert({
       where: { id: i + 1 },
       update: {
         studentId: studentId,
         sectionId: sectionId,
-        startDate,
-        endDate: null,
       },
       create: {
         id: i + 1,
         studentId: studentId,
         sectionId: sectionId,
-        startDate,
-        endDate: null,
         createdBy: SEED_USER_ID,
       },
     });
@@ -322,43 +317,6 @@ const seed = async () => {
     });
   }
 
-  console.log('Assigning Exams to Sections...');
-
-  const examSectionsData = [
-    { examId: 1, sectionIds: [1, 2, 3] },
-    { examId: 2, sectionIds: [1, 2] },
-    { examId: 3, sectionIds: [2, 3] },
-    { examId: 4, sectionIds: [1, 2, 3] },
-    { examId: 5, sectionIds: [1, 3] },
-  ];
-
-  for (const { examId, sectionIds } of examSectionsData) {
-    const exam = examsData.find((e) => e.id === examId);
-
-    if (!exam) continue;
-
-    for (const sectionId of sectionIds) {
-      const existing = await prisma.examSection.findFirst({
-        where: {
-          examId,
-          sectionId,
-        },
-      });
-
-      if (!existing) {
-        await prisma.examSection.create({
-          data: {
-            examId,
-            sectionId,
-            startAt: exam.date,
-            duration: 60,
-            createdBy: SEED_USER_ID,
-          },
-        });
-      }
-    }
-  }
-
   console.log('Seeding Feedback...');
   const feedbackData = [
     {
@@ -457,10 +415,7 @@ const clear = async () => {
   const prisma = new PrismaClient();
 
   await prisma.feedback.deleteMany();
-  await prisma.examStudentMark.deleteMany();
-  await prisma.examSection.deleteMany();
   await prisma.exam.deleteMany();
-
   await prisma.studentSection.deleteMany();
   await prisma.sectionCurriculumTeacher.deleteMany();
 
