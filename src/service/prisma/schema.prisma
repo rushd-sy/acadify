@@ -126,6 +126,8 @@ model SectionCurriculumTeacher {
   curriculum Curriculum @relation(fields: [curriculumId], references: [id])
   section    Section    @relation(fields: [sectionId], references: [id])
 
+  feedbacks Feedback[]
+
   createdAt  DateTime  @default(now())
   createdBy  Int
   updatedAt  DateTime? @updatedAt
@@ -194,15 +196,17 @@ model ExamStudentMark {
 }
 
 model Feedback {
-  id           Int    @id @default(autoincrement())
-  studentId    Int
-  generatedBy  Int
-  curriculumId Int?
-  summary      String
+  id                         Int    @id @default(autoincrement())
+  studentId                  Int
+  generatedBy                Int
+  curriculumId               Int?
+  sectionCurriculumTeacherId Int?
+  summary                    String
 
-  student         Student     @relation(fields: [studentId], references: [userId])
-  generatedByUser User        @relation(fields: [generatedBy], references: [id])
-  curriculum      Curriculum? @relation(fields: [curriculumId], references: [id])
+  student                  Student                   @relation(fields: [studentId], references: [userId])
+  generatedByUser          User                      @relation(fields: [generatedBy], references: [id])
+  curriculum               Curriculum?               @relation(fields: [curriculumId], references: [id])
+  sectionCurriculumTeacher SectionCurriculumTeacher? @relation(fields: [sectionCurriculumTeacherId], references: [id])
 
   createdAt  DateTime  @default(now())
   createdBy  Int
@@ -214,4 +218,5 @@ model Feedback {
   @@index([generatedBy])
   @@index([curriculumId])
   @@index([createdAt])
+  @@index([sectionCurriculumTeacherId])
 }
