@@ -35,11 +35,17 @@ export function ExamMarksCloseWarning({
           <p className="text-xs text-amber-900">
             {warning.saveError && t('forms.marks.latestSaveFailed')}{' '}
             {warning.invalidCount > 0 &&
-              t('forms.marks.invalidCount', { count: warning.invalidCount })}{' '}
+              t('forms.marks.invalidCount', {
+                count: warning.invalidCount,
+              })}{' '}
             {warning.pendingValidCount > 0 &&
-              t('forms.marks.pendingCount', { count: warning.pendingValidCount })}{' '}
+              t('forms.marks.pendingCount', {
+                count: warning.pendingValidCount,
+              })}{' '}
             {warning.clearedExistingCount > 0 &&
-              t('forms.marks.clearedCount', { count: warning.clearedExistingCount })}
+              t('forms.marks.clearedCount', {
+                count: warning.clearedExistingCount,
+              })}
           </p>
           <p className="text-xs text-amber-900">
             {t('forms.marks.discardExplanation')}

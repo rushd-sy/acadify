@@ -126,7 +126,9 @@ function AddStudentsMarksContent({
       } catch (error: unknown) {
         console.error('Failed to load section students or marks:', error);
         if (isMounted) {
-          setFetchError(getApiErrorMessage(error) ?? t('forms.marks.failedLoad'));
+          setFetchError(
+            getApiErrorMessage(error) ?? t('forms.marks.failedLoad'),
+          );
         }
       } finally {
         if (isMounted) {
@@ -318,11 +320,7 @@ function AddStudentsMarksContent({
             <p className="truncate text-xs text-muted-foreground">
               {sectionDisplayName}
               {!isLoading && !fetchError && (
-                <>
-                  {' '}
-                  •{' '}
-                  {t('forms.marks.students', { count: totalStudents })}
-                </>
+                <> • {t('forms.marks.students', { count: totalStudents })}</>
               )}
             </p>
           </div>
@@ -446,7 +444,9 @@ function AddStudentsMarksContent({
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={3} className="py-10 text-center">
                         <p className="text-sm font-medium text-foreground">
-                          {t('forms.marks.noMatch', { query: searchQuery.trim() })}
+                          {t('forms.marks.noMatch', {
+                            query: searchQuery.trim(),
+                          })}
                         </p>
                         <Button
                           type="button"
@@ -503,7 +503,9 @@ function AddStudentsMarksContent({
                                   max={maxScore}
                                   step="0.01"
                                   placeholder="—"
-                                  aria-label={t('forms.marks.markFor', { name: fullName })}
+                                  aria-label={t('forms.marks.markFor', {
+                                    name: fullName,
+                                  })}
                                   aria-invalid={Boolean(inputError)}
                                   value={rawValue}
                                   onChange={(event) =>

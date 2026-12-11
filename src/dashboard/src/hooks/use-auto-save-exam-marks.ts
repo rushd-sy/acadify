@@ -139,9 +139,7 @@ export function useAutoSaveExamMarks({
             if (
               batch.some((item) => confirmed.get(item.studentId) !== item.mark)
             ) {
-              throw new Error(
-                i18n.t('forms.marks.unconfirmedSave'),
-              );
+              throw new Error(i18n.t('forms.marks.unconfirmedSave'));
             }
 
             const nextSaved = { ...savedMarksRef.current };
@@ -156,8 +154,7 @@ export function useAutoSaveExamMarks({
             }
 
             const message =
-              getApiErrorMessage(error) ??
-              i18n.t('forms.marks.failedSave');
+              getApiErrorMessage(error) ?? i18n.t('forms.marks.failedSave');
             saveErrorRef.current = message;
             setSaveError(message);
             setSaveStatus('error');
