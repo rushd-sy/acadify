@@ -14,6 +14,7 @@ import { getFormString } from '@/forms/form-data.util';
 import { createInitialFormState, type FormState } from '@/forms/state';
 import { DialogFooter } from '../ui/dialog';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { useTranslation } from 'react-i18next';
 
 type CurriculumFormProps = {
   onCancel: () => void;
@@ -39,9 +40,10 @@ export function CurriculumForm({
   onCreateSuccess,
   curriculum,
 }: CurriculumFormProps) {
+  const { t } = useTranslation();
   const validateCurriculumForm = (data: CurriculumFormData) => {
     const errors: Record<string, string> = {};
-    if (!data.name.trim()) errors.name = 'Curriculum name is required.';
+    if (!data.name.trim()) errors.name = t('forms.curriculum.nameRequired');
     return errors;
   };
 
@@ -102,7 +104,9 @@ export function CurriculumForm({
         fieldErrors: {},
         formError:
           getApiErrorMessage(error) ??
-          `Failed to ${curriculum ? 'update' : 'create'} curriculum. Please try again later.`,
+          t('common.messages.failedSave', {
+            entity: t('common.entities.curriculum'),
+          }),
         values: curriculumData,
       };
     }
@@ -120,10 +124,10 @@ export function CurriculumForm({
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="name">Curriculum Name</FieldLabel>
+          <FieldLabel htmlFor="name">{t('forms.curriculum.name')}</FieldLabel>
           <Input
             id="name"
-            placeholder="e.g. Computer Science"
+            placeholder={t('forms.curriculum.namePlaceholder')}
             name="name"
             defaultValue={state.values?.name ?? curriculum?.name}
             aria-invalid={!!state.fieldErrors.name}
@@ -132,10 +136,12 @@ export function CurriculumForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="description">Description</FieldLabel>
+          <FieldLabel htmlFor="description">
+            {t('common.fields.description')}
+          </FieldLabel>
           <Textarea
             id="description"
-            placeholder="Brief description of the curriculum"
+            placeholder={t('forms.curriculum.descriptionPlaceholder')}
             name="description"
             rows={3}
             defaultValue={state.values?.description ?? curriculum?.description}
@@ -148,10 +154,14 @@ export function CurriculumForm({
       </FieldGroup>
       <DialogFooter className="pt-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : 'Submit'}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

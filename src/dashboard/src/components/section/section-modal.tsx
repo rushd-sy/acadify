@@ -1,6 +1,7 @@
 import { FormDialog } from '../ui/form-dialog';
 import { SectionForm } from './section-form';
 import type { SectionDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 type SectionModalProps = {
   open: boolean;
@@ -17,15 +18,18 @@ export default function SectionModal({
   onCreateSuccess,
   section,
 }: SectionModalProps) {
+  const { t } = useTranslation();
   return (
     <FormDialog
       open={open}
       onClose={onClose}
-      title={section ? 'Update Section' : 'Create Section'}
+      title={t(
+        section ? 'forms.section.updateTitle' : 'forms.section.createTitle',
+      )}
       description={
         section
-          ? 'Update the section details and save your changes.'
-          : 'Fill in the details below to add a new section to the system.'
+          ? t('forms.section.updateDescription')
+          : t('forms.section.createDescription')
       }
     >
       <SectionForm

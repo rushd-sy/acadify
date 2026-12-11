@@ -35,6 +35,7 @@ import { studentService } from '@/services/student.service';
 import { teacherService } from '@/services/teacher.service';
 
 import type { CurriculumDto, SectionDto, StudentDto, TeacherDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 type SectionTeacher = NonNullable<SectionDto['teachers']>[number];
 type SectionStudent = NonNullable<SectionDto['students']>[number];
@@ -43,6 +44,7 @@ const getStudentNumber = (student: SectionStudent) =>
   `202300${student.studentId}`;
 
 export default function SectionDetailsPage() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -78,9 +80,7 @@ export default function SectionDetailsPage() {
     openDeleteModal: openRemoveStudentModal,
     closeDeleteModal: closeRemoveStudentModal,
     handleDelete: handleRemoveStudent,
-  } = useDeleteModal<SectionStudent>(
-    'Failed to remove the student from this section. Please try again.',
-  );
+  } = useDeleteModal<SectionStudent>(t('pages.sections.failedRemoveStudent'));
 
   const {
     itemToDelete: teacherToRemove,
@@ -89,13 +89,15 @@ export default function SectionDetailsPage() {
     openDeleteModal: openRemoveTeacherModal,
     closeDeleteModal: closeRemoveTeacherModal,
     handleDelete: handleRemoveTeacher,
-  } = useDeleteModal<SectionTeacher>(
-    'Failed to remove the teacher from this section. Please try again.',
-  );
+  } = useDeleteModal<SectionTeacher>(t('pages.sections.failedRemoveTeacher'));
 
   const fetchSection = useCallback(async () => {
     if (!Number.isInteger(sectionId) || sectionId <= 0) {
-      setError('Invalid section ID.');
+      setError(
+        t('common.messages.invalidId', {
+          entity: t('common.entities.section'),
+        }),
+      );
       return;
     }
 
@@ -105,16 +107,20 @@ export default function SectionDetailsPage() {
       setSection(data);
     } catch (err) {
       console.error('Failed to fetch section details:', err);
-      setError('Failed to load section details. Please try again.');
+      setError(t('pages.sections.failedLoadDetails'));
     }
-  }, [sectionId]);
+  }, [sectionId, t]);
 
   useEffect(() => {
     let isMounted = true;
 
     const loadSection = async () => {
       if (!Number.isInteger(sectionId) || sectionId <= 0) {
-        setError('Invalid section ID.');
+        setError(
+          t('common.messages.invalidId', {
+            entity: t('common.entities.section'),
+          }),
+        );
         setIsLoading(false);
         return;
       }
@@ -129,7 +135,7 @@ export default function SectionDetailsPage() {
         console.error('Failed to fetch section details:', err);
 
         if (isMounted) {
-          setError('Failed to load section details. Please try again.');
+          setError(t('pages.sections.failedLoadDetails'));
         }
       } finally {
         if (isMounted) {
@@ -143,7 +149,7 @@ export default function SectionDetailsPage() {
     return () => {
       isMounted = false;
     };
-  }, [sectionId]);
+  }, [sectionId, t]);
 
   const loadStudentOptions = async () => {
     try {
@@ -155,7 +161,7 @@ export default function SectionDetailsPage() {
       setStudents(data);
     } catch (err) {
       console.error('Failed to load students:', err);
-      setFormError('Failed to load students. Please try again.');
+      setFormError(t('pages.sections.failedLoadStudents'));
     } finally {
       setIsLoadingOptions(false);
     }
@@ -177,7 +183,7 @@ export default function SectionDetailsPage() {
       setCurriculums(curriculumsData);
     } catch (err) {
       console.error('Failed to load teachers or curriculums:', err);
-      setFormError('Failed to load teachers or curriculums. Please try again.');
+      setFormError(t('pages.sections.failedLoadTeachersCurriculums'));
     } finally {
       setIsLoadingOptions(false);
     }
@@ -199,7 +205,7 @@ export default function SectionDetailsPage() {
       await fetchSection();
     } catch (err) {
       console.error('Failed to add student to section:', err);
-      setFormError('Failed to add student. Please try again.');
+      setFormError(t('pages.sections.failedAddStudent'));
     } finally {
       setIsSubmitting(false);
     }
@@ -223,7 +229,7 @@ export default function SectionDetailsPage() {
       await fetchSection();
     } catch (err) {
       console.error('Failed to assign teacher to section:', err);
-      setFormError('Failed to assign teacher. Please try again.');
+      setFormError(t('pages.sections.failedAssignTeacher'));
     } finally {
       setIsSubmitting(false);
     }
@@ -264,7 +270,7 @@ export default function SectionDetailsPage() {
   if (error || !section) {
     return (
       <div className="p-8 text-center text-destructive">
-        {error || 'Section not found.'}
+        {error || t('pages.sections.studentNotFound')}
       </div>
     );
   }
@@ -314,7 +320,7 @@ export default function SectionDetailsPage() {
   const teacherColumns: DataTableColumn<SectionTeacher>[] = [
     {
       id: 'name',
-      header: 'Teacher',
+      header: t('common.fields.teacher'),
       cell: (teacher) => (
         <div className="flex items-center gap-3">
           <Avatar
@@ -339,7 +345,7 @@ export default function SectionDetailsPage() {
   const studentColumns: DataTableColumn<SectionStudent>[] = [
     {
       id: 'name',
-      header: 'Name',
+      header: t('common.fields.name'),
       cell: (student) => (
         <div className="flex items-center gap-3">
           <Avatar
@@ -355,12 +361,12 @@ export default function SectionDetailsPage() {
     },
     {
       id: 'number',
-      header: 'Number',
+      header: t('common.fields.number'),
       cell: (student) => getStudentNumber(student),
     },
     {
       id: 'email',
-      header: 'Email',
+      header: t('common.fields.email'),
       accessorKey: 'email',
     },
   ];
@@ -372,7 +378,7 @@ export default function SectionDetailsPage() {
           <h1 className="text-2xl font-bold text-foreground">{section.name}</h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Overview and members of this section.
+            {t('pages.sections.overviewDescription')}
           </p>
         </div>
 
@@ -381,19 +387,19 @@ export default function SectionDetailsPage() {
           onClick={() => setIsEditModalOpen(true)}
           className="shrink-0 gap-2"
         >
-          Edit Section
+          {t('pages.sections.edit')}
         </Button>
       </header>
 
       <section className="mb-8 border-b border-border pb-8">
         <h2 className="mb-4 text-lg font-semibold text-foreground">
-          Section Overview
+          {t('pages.sections.overview')}
         </h2>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <span className="text-sm font-medium text-muted-foreground">
-              Academic Year
+              {t('common.fields.academicYear')}
             </span>
             <p className="mt-1 text-lg font-semibold text-foreground">
               {section.academicYear}
@@ -402,7 +408,7 @@ export default function SectionDetailsPage() {
 
           <div>
             <span className="text-sm font-medium text-muted-foreground">
-              Grade
+              {t('common.fields.grade')}
             </span>
             <p className="mt-1 text-lg font-semibold text-foreground">
               {section.gradeId}
@@ -411,7 +417,7 @@ export default function SectionDetailsPage() {
 
           <div>
             <span className="text-sm font-medium text-muted-foreground">
-              Teachers
+              {t('pages.sections.teachers')}
             </span>
             <p className="mt-1 text-lg font-semibold text-foreground">
               {teachersList.length}
@@ -420,7 +426,7 @@ export default function SectionDetailsPage() {
 
           <div>
             <span className="text-sm font-medium text-muted-foreground">
-              Students
+              {t('pages.sections.students')}
             </span>
             <p className="mt-1 text-lg font-semibold text-foreground">
               {studentsList.length}
@@ -431,14 +437,16 @@ export default function SectionDetailsPage() {
 
       <section className="mb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-foreground">Teachers</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            {t('pages.sections.teachers')}
+          </h2>
 
           <div className="flex flex-wrap items-center gap-3">
             <Input
               type="search"
               value={teacherSearch}
               onChange={(event) => setTeacherSearch(event.target.value)}
-              placeholder="Search teachers by name..."
+              placeholder={t('pages.sections.searchTeachers')}
               className="w-full sm:w-80"
             />
 
@@ -450,7 +458,7 @@ export default function SectionDetailsPage() {
                 void loadTeacherOptions();
               }}
             >
-              Add Teacher
+              {t('pages.sections.addTeacher')}
             </Button>
           </div>
         </div>
@@ -459,19 +467,21 @@ export default function SectionDetailsPage() {
           columns={teacherColumns}
           data={filteredTeachers}
           rowKey={(teacher) => `${teacher.teacherId}-${teacher.curriculumId}`}
-          emptyMessage="No teachers assigned to this section yet."
+          emptyMessage={t('pages.sections.noTeachers')}
           onRowClick={(teacher) => navigate(`/teachers/${teacher.teacherId}`)}
           actions={(teacher) => (
             <div className="flex w-full justify-end">
               <RowActionsMenu
-                label={`Actions for ${teacher.teacherFirstName} ${teacher.teacherLastName}`}
+                label={t('common.messages.actionsFor', {
+                  name: `${teacher.teacherFirstName} ${teacher.teacherLastName}`,
+                })}
                 items={[
                   {
-                    label: 'View Profile',
+                    label: t('common.actions.viewProfile'),
                     onSelect: () => navigate(`/teachers/${teacher.teacherId}`),
                   },
                   {
-                    label: 'Remove from Section',
+                    label: t('common.actions.removeFromSection'),
                     variant: 'destructive',
                     onSelect: () => openRemoveTeacherModal(teacher),
                   },
@@ -484,14 +494,16 @@ export default function SectionDetailsPage() {
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-foreground">Students</h2>
+          <h2 className="text-lg font-semibold text-foreground">
+            {t('pages.sections.students')}
+          </h2>
 
           <div className="flex flex-wrap items-center gap-3">
             <Input
               type="search"
               value={studentSearch}
               onChange={(event) => setStudentSearch(event.target.value)}
-              placeholder="Search students by name, email, or number..."
+              placeholder={t('pages.sections.searchStudents')}
               className="w-full sm:w-80"
             />
 
@@ -503,7 +515,7 @@ export default function SectionDetailsPage() {
                 void loadStudentOptions();
               }}
             >
-              Add Student
+              {t('pages.sections.addStudent')}
             </Button>
           </div>
         </div>
@@ -512,19 +524,21 @@ export default function SectionDetailsPage() {
           columns={studentColumns}
           data={filteredStudents}
           rowKey="studentId"
-          emptyMessage="No students found in this section."
+          emptyMessage={t('pages.sections.noStudents')}
           onRowClick={(student) => navigate(`/students/${student.studentId}`)}
           actions={(student) => (
             <div className="flex w-full justify-end">
               <RowActionsMenu
-                label={`Actions for ${student.studentFirstName} ${student.studentLastName}`}
+                label={t('common.messages.actionsFor', {
+                  name: `${student.studentFirstName} ${student.studentLastName}`,
+                })}
                 items={[
                   {
-                    label: 'View',
+                    label: t('common.actions.view'),
                     onSelect: () => navigate(`/students/${student.studentId}`),
                   },
                   {
-                    label: 'Remove from Section',
+                    label: t('common.actions.removeFromSection'),
                     variant: 'destructive',
                     onSelect: () => openRemoveStudentModal(student),
                   },
@@ -559,9 +573,9 @@ export default function SectionDetailsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Student</DialogTitle>
+            <DialogTitle>{t('pages.sections.addStudent')}</DialogTitle>
             <DialogDescription>
-              Select a student to add to this section.
+              {t('pages.sections.selectStudentDescription')}
             </DialogDescription>
           </DialogHeader>
 
@@ -573,7 +587,9 @@ export default function SectionDetailsPage() {
             <SelectTrigger className="w-full">
               <SelectValue
                 placeholder={
-                  isLoadingOptions ? 'Loading students...' : 'Select a student'
+                  isLoadingOptions
+                    ? t('pages.students.loading')
+                    : t('pages.sections.selectStudent')
                 }
               />
             </SelectTrigger>
@@ -591,7 +607,7 @@ export default function SectionDetailsPage() {
             students.length > 0 &&
             availableStudents.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                There are no available students to add.
+                {t('pages.sections.noAvailableStudents')}
               </p>
             )}
 
@@ -604,7 +620,7 @@ export default function SectionDetailsPage() {
               onClick={() => setIsAddStudentModalOpen(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
 
             <Button
@@ -612,7 +628,7 @@ export default function SectionDetailsPage() {
               onClick={handleAddStudent}
               disabled={!selectedStudentId || isLoadingOptions || isSubmitting}
             >
-              {isSubmitting ? <Spinner /> : 'Add Student'}
+              {isSubmitting ? <Spinner /> : t('pages.sections.addStudent')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -632,10 +648,9 @@ export default function SectionDetailsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Assign Teacher</DialogTitle>
+            <DialogTitle>{t('pages.sections.assignTeacher')}</DialogTitle>
             <DialogDescription>
-              Select a teacher and the curriculum they will teach in this
-              section.
+              {t('pages.sections.selectTeacherDescription')}
             </DialogDescription>
           </DialogHeader>
 
@@ -650,7 +665,9 @@ export default function SectionDetailsPage() {
             <SelectTrigger className="w-full">
               <SelectValue
                 placeholder={
-                  isLoadingOptions ? 'Loading teachers...' : 'Select a teacher'
+                  isLoadingOptions
+                    ? t('pages.teachers.loading')
+                    : t('pages.sections.selectTeacher')
                 }
               />
             </SelectTrigger>
@@ -670,7 +687,7 @@ export default function SectionDetailsPage() {
             disabled={!selectedTeacherId || isLoadingOptions || isSubmitting}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a curriculum" />
+              <SelectValue placeholder={t('pages.sections.selectCurriculum')} />
             </SelectTrigger>
 
             <SelectContent>
@@ -686,7 +703,7 @@ export default function SectionDetailsPage() {
             availableCurriculums.length === 0 &&
             !isLoadingOptions && (
               <p className="text-sm text-muted-foreground">
-                This teacher is already assigned to all available curriculums.
+                {t('pages.sections.teacherHasAllCurriculums')}
               </p>
             )}
 
@@ -699,7 +716,7 @@ export default function SectionDetailsPage() {
               onClick={() => setIsAddTeacherModalOpen(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
 
             <Button
@@ -712,7 +729,7 @@ export default function SectionDetailsPage() {
                 isSubmitting
               }
             >
-              {isSubmitting ? <Spinner /> : 'Assign Teacher'}
+              {isSubmitting ? <Spinner /> : t('pages.sections.assignTeacher')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -720,17 +737,10 @@ export default function SectionDetailsPage() {
 
       <DeleteModal
         open={studentToRemove !== null}
-        title="Remove Student"
-        message={
-          <>
-            Are you sure you want to remove{' '}
-            <span className="font-semibold">
-              {studentToRemove?.studentFirstName}{' '}
-              {studentToRemove?.studentLastName}
-            </span>{' '}
-            from this section?
-          </>
-        }
+        title={t('common.actions.removeFromSection')}
+        message={t('common.messages.removeStudentConfirmation', {
+          name: `${studentToRemove?.studentFirstName ?? ''} ${studentToRemove?.studentLastName ?? ''}`,
+        })}
         onConfirm={handleConfirmRemoveStudent}
         onClose={closeRemoveStudentModal}
         isLoading={isRemovingStudent}
@@ -739,21 +749,11 @@ export default function SectionDetailsPage() {
 
       <DeleteModal
         open={teacherToRemove !== null}
-        title="Remove Teacher"
-        message={
-          <>
-            Are you sure you want to remove{' '}
-            <span className="font-semibold">
-              {teacherToRemove?.teacherFirstName}{' '}
-              {teacherToRemove?.teacherLastName}
-            </span>{' '}
-            from this section for{' '}
-            <span className="font-semibold">
-              {teacherToRemove?.curriculumName}
-            </span>
-            ?
-          </>
-        }
+        title={t('common.actions.removeFromSection')}
+        message={t('common.messages.removeTeacherConfirmation', {
+          name: `${teacherToRemove?.teacherFirstName ?? ''} ${teacherToRemove?.teacherLastName ?? ''}`,
+          curriculum: teacherToRemove?.curriculumName ?? '',
+        })}
         onConfirm={handleConfirmRemoveTeacher}
         onClose={closeRemoveTeacherModal}
         isLoading={isRemovingTeacher}

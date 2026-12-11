@@ -20,6 +20,7 @@ import { getFormString } from '@/forms/form-data.util';
 import { createInitialFormState, type FormState } from '@/forms/state';
 import { DialogFooter } from '../ui/dialog';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { useTranslation } from 'react-i18next';
 
 type TeacherFormProps = {
   onCancel: () => void;
@@ -56,23 +57,34 @@ export function TeacherForm({
   onUpdateSuccess,
   onCreateSuccess,
 }: TeacherFormProps) {
+  const { t } = useTranslation();
   const validateTeacherForm = (data: TeacherFormData) => {
     const errors: Record<string, string> = {};
-    if (!data.firstName.trim()) errors.firstName = 'First name is required.';
-    if (!data.lastName.trim()) errors.lastName = 'Last name is required.';
+    if (!data.firstName.trim())
+      errors.firstName = t('common.messages.required', {
+        field: t('common.fields.firstName').toLowerCase(),
+      });
+    if (!data.lastName.trim())
+      errors.lastName = t('common.messages.required', {
+        field: t('common.fields.lastName').toLowerCase(),
+      });
     if (!data.email.trim()) {
-      errors.email = 'Email is required.';
+      errors.email = t('common.messages.required', {
+        field: t('common.fields.email').toLowerCase(),
+      });
     } else if (!emailRegex.test(data.email)) {
-      errors.email = 'Invalid email format.';
+      errors.email = t('common.messages.invalidEmail');
     }
     if (!data.phoneNumber.trim()) {
-      errors.phoneNumber = 'Phone number is required.';
+      errors.phoneNumber = t('common.messages.required', {
+        field: t('common.fields.phoneNumber').toLowerCase(),
+      });
     } else if (!phoneRegex.test(data.phoneNumber.trim())) {
-      errors.phoneNumber = 'Please enter a valid phone number.';
+      errors.phoneNumber = t('common.messages.invalidPhone');
     }
-    if (!data.degree.trim()) errors.degree = 'Degree is required.';
+    if (!data.degree.trim()) errors.degree = t('forms.teacher.degreeRequired');
     if (!teacher && !data.password.trim())
-      errors.password = 'Password is required.';
+      errors.password = t('forms.student.passwordRequired');
     return errors;
   };
 
@@ -140,7 +152,9 @@ export function TeacherForm({
         fieldErrors: {},
         formError:
           getApiErrorMessage(error) ??
-          `Failed to ${teacher ? 'update' : 'create'} teacher. Please try again later.`,
+          t('common.messages.failedSave', {
+            entity: t('common.entities.teacher'),
+          }),
         values: teacherData,
       };
     }
@@ -159,11 +173,13 @@ export function TeacherForm({
       <FieldGroup>
         <div className="grid grid-cols-2 gap-3">
           <Field>
-            <FieldLabel htmlFor="firstName">First Name</FieldLabel>
+            <FieldLabel htmlFor="firstName">
+              {t('common.fields.firstName')}
+            </FieldLabel>
             <Input
               id="firstName"
               name="firstName"
-              placeholder="Enter teacher first name"
+              placeholder={t('forms.teacher.firstNamePlaceholder')}
               defaultValue={state.values?.firstName ?? teacher?.firstName}
               aria-invalid={!!state.fieldErrors.firstName}
             />
@@ -171,11 +187,13 @@ export function TeacherForm({
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="lastName">Last Name</FieldLabel>
+            <FieldLabel htmlFor="lastName">
+              {t('common.fields.lastName')}
+            </FieldLabel>
             <Input
               id="lastName"
               name="lastName"
-              placeholder="Enter teacher last name"
+              placeholder={t('forms.teacher.lastNamePlaceholder')}
               defaultValue={state.values?.lastName ?? teacher?.lastName}
               aria-invalid={!!state.fieldErrors.lastName}
             />
@@ -184,9 +202,9 @@ export function TeacherForm({
         </div>
 
         <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email">{t('common.fields.email')}</FieldLabel>
           <FieldDescription>
-            The primary email used for academic notifications.
+            {t('forms.teacher.emailDescription')}
           </FieldDescription>
           <Input
             id="email"
@@ -199,9 +217,11 @@ export function TeacherForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="phoneNumber">Phone Number</FieldLabel>
+          <FieldLabel htmlFor="phoneNumber">
+            {t('common.fields.phoneNumber')}
+          </FieldLabel>
           <FieldDescription>
-            Include country code if applicable.
+            {t('forms.teacher.phoneDescription')}
           </FieldDescription>
           <Input
             id="phoneNumber"
@@ -215,14 +235,14 @@ export function TeacherForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="degree">Degree</FieldLabel>
+          <FieldLabel htmlFor="degree">{t('common.fields.degree')}</FieldLabel>
           <FieldDescription>
-            The degree or qualification of the teacher.
+            {t('forms.teacher.degreeDescription')}
           </FieldDescription>
           <Input
             id="degree"
             name="degree"
-            placeholder="Bachelor's in Computer Science"
+            placeholder={t('forms.teacher.degreePlaceholder')}
             defaultValue={state.values?.degree ?? teacher?.degree}
             aria-invalid={!!state.fieldErrors.degree}
           />
@@ -231,12 +251,14 @@ export function TeacherForm({
 
         {!teacher && (
           <Field>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <FieldLabel htmlFor="password">
+              {t('common.fields.password')}
+            </FieldLabel>
             <Input
               id="password"
               type="password"
               name="password"
-              placeholder="Enter password"
+              placeholder={t('forms.teacher.passwordPlaceholder')}
               defaultValue={state.values?.password ?? ''}
               aria-invalid={!!state.fieldErrors.password}
             />
@@ -248,10 +270,14 @@ export function TeacherForm({
 
       <DialogFooter className="pt-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : 'Submit'}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

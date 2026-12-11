@@ -1,4 +1,5 @@
 import type { ExamStudentMarkDto } from 'dtos';
+import type { TFunction } from 'i18next';
 
 const MARK_FORMAT_REGEX = /^\d+(\.\d{1,2})?$/;
 
@@ -9,6 +10,7 @@ export function isValidMarkFormat(rawValue: string): boolean {
 export function validateMarkInput(
   rawValue: string,
   maxScore: number,
+  t: TFunction,
 ): string | null {
   const trimmed = rawValue.trim();
   if (trimmed === '') {
@@ -16,12 +18,12 @@ export function validateMarkInput(
   }
 
   if (!isValidMarkFormat(trimmed)) {
-    return 'Enter a valid mark (up to 2 decimal places).';
+    return t('forms.marks.invalidMark');
   }
 
   const numericValue = Number(trimmed);
   if (numericValue > maxScore) {
-    return `Mark cannot exceed ${maxScore}.`;
+    return t('forms.marks.markExceedsMax', { max: maxScore });
   }
 
   return null;

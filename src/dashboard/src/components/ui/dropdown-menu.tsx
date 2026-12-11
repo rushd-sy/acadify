@@ -2,6 +2,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { MoreHorizontal } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { useTranslation } from 'react-i18next';
 
 type ActionItem = {
   label: string;
@@ -22,12 +23,13 @@ export function RowActionsMenu({
   label,
   triggerClassName,
 }: RowActionsMenuProps) {
+  const { t } = useTranslation();
   return (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>
         <button
           type="button"
-          aria-label={label ?? 'Open actions menu'}
+          aria-label={label ?? t('common.messages.openActions')}
           className={cn(
             'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             triggerClassName,
