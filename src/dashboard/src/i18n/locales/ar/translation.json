@@ -407,8 +407,12 @@
       "invalidMark": "أدخل درجة صالحة (حتى منزلتين عشريتين).",
       "markExceedsMax": "يجب ألا تتجاوز الدرجة {{max}}.",
       "saving": "جارٍ الحفظ...",
-      "students_one": "{{count}} طالب",
-      "students_other": "{{count}} طلاب"
+      "students_zero": "لا يوجد طلاب",
+      "students_one": "طالب واحد",
+      "students_two": "طالبان",
+      "students_few": "{{count}} طلاب",
+      "students_many": "{{count}} طالباً",
+      "students_other": "{{count}} طالب"
     }
   }
 }

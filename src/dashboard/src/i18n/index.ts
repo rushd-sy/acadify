@@ -4,7 +4,13 @@ import { initReactI18next } from 'react-i18next';
 import enTranslation from './locales/en/translation.json';
 import arTranslation from './locales/ar/translation.json';
 
-const savedLanguage = localStorage.getItem('language');
+let savedLanguage: string | null = null;
+
+try {
+  savedLanguage = localStorage.getItem('language');
+} catch {
+  // Ignore storage access errors and use the default language.
+}
 i18n.use(initReactI18next).init({
   resources: {
     en: {
@@ -30,7 +36,11 @@ const updateDocumentDirection = (language: string) => {
 
 i18n.on('languageChanged', updateDocumentDirection);
 i18n.on('languageChanged', (language: string) => {
-  localStorage.setItem('language', language);
+  try {
+    localStorage.setItem('language', language);
+  } catch {
+    // Ignore storage access errors and use the default language.
+  }
 });
 
 updateDocumentDirection(i18n.resolvedLanguage ?? i18n.language);
