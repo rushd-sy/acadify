@@ -13,10 +13,12 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../providers/auth.context';
 
 export default function LoginPage() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export default function LoginPage() {
     setError(null);
 
     if (!email.trim() || !password.trim()) {
-      setError('Please enter Email and Password');
+      setError(t('login.missingCredentials'));
       return;
     }
 
@@ -42,7 +44,7 @@ export default function LoginPage() {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('Can not login, check your credentials');
+        setError(t('login.failed'));
       }
     } finally {
       setIsLoading(false);
@@ -58,11 +60,11 @@ export default function LoginPage() {
       <Card className="w-full max-w-md rounded-3xl border border-[#E6DFD2] bg-[#FBF9F5] text-[#171717] shadow-[0_2px_5px_rgba(0,0,0,0.08)]">
         <CardHeader className="space-y-2 px-6 pb-5 pt-7">
           <CardTitle className="text-center text-2xl font-semibold">
-            Login
+            {t('login.title')}
           </CardTitle>
 
           <CardDescription className="text-center text-sm leading-relaxed text-[#737373] sm:text-base">
-            Enter your credentials below to login to your account.
+            {t('login.description')}
           </CardDescription>
         </CardHeader>
 
@@ -79,13 +81,13 @@ export default function LoginPage() {
 
             <div className="grid gap-2">
               <Label htmlFor="email" className="text-sm font-medium">
-                Email
+                {t('common.fields.email')}
               </Label>
 
               <Input
                 id="email"
                 type="email"
-                placeholder="Enter your email"
+                placeholder={t('login.emailPlaceholder')}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 disabled={isLoading}
@@ -97,13 +99,13 @@ export default function LoginPage() {
 
             <div className="grid gap-2">
               <Label htmlFor="password" className="text-sm font-medium">
-                Password
+                {t('common.fields.password')}
               </Label>
 
               <Input
                 id="password"
                 type="password"
-                placeholder="Enter your password"
+                placeholder={t('login.passwordPlaceholder')}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={isLoading}
@@ -122,32 +124,32 @@ export default function LoginPage() {
             >
               {isLoading ? (
                 <>
-                  <Spinner className="mr-2" />
-                  Logging in...
+                  <Spinner className="me-2" />
+                  {t('login.loading')}
                 </>
               ) : (
-                'Login'
+                t('login.title')
               )}
             </Button>
           </CardFooter>
         </form>
       </Card>
       <p className="mt-6 max-w-sm px-4 text-center text-sm leading-6 text-[#737373]">
-        By clicking continue, you agree to our{' '}
+        {t('login.legalIntro')}{' '}
         <a
           href="/terms"
           className="underline underline-offset-4 hover:text-[#171717]"
         >
-          Terms of Service
+          {t('login.terms')}
         </a>{' '}
-        and{' '}
+        {t('login.and')}{' '}
         <a
           href="/privacy"
           className="underline underline-offset-4 hover:text-[#171717]"
         >
-          Privacy Policy
+          {t('login.privacy')}
         </a>
-        .
+        {t('login.legalEnd')}
       </p>
     </main>
   );

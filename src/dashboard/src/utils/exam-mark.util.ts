@@ -1,4 +1,6 @@
 import type { ExamStudentMarkDto, StudentExamMarkItemDto } from 'dtos';
+import type { TFunction } from 'i18next';
+import i18n from '@/i18n';
 
 const MARK_FORMAT_REGEX = /^\d+(\.\d{1,2})?$/;
 export const MAX_DECIMAL_MARK = 999.99;
@@ -21,6 +23,7 @@ export function isValidMarkFormat(rawValue: string): boolean {
 export function validateMarkInput(
   rawValue: string,
   maxScore: number,
+  t: TFunction = i18n.t,
 ): string | null {
   const trimmed = rawValue.trim();
   if (trimmed === '') {
@@ -28,17 +31,17 @@ export function validateMarkInput(
   }
 
   if (!isValidMarkFormat(trimmed)) {
-    return 'Enter a valid mark (up to 2 decimal places).';
+    return t('forms.marks.invalidMark');
   }
 
   const numericValue = Number(trimmed);
   if (!Number.isFinite(numericValue)) {
-    return 'Enter a finite mark.';
+    return t('forms.marks.finiteMark');
   }
 
   const allowedMax = Math.min(maxScore, MAX_DECIMAL_MARK);
   if (numericValue > allowedMax) {
-    return `Mark cannot exceed ${allowedMax}.`;
+    return t('forms.marks.markExceedsMax', { max: allowedMax });
   }
 
   return null;

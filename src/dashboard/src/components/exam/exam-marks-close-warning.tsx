@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 
 export type CloseWarningState = {
@@ -21,6 +22,7 @@ export function ExamMarksCloseWarning({
   onRetry: () => Promise<void>;
   onDiscard: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
@@ -29,19 +31,18 @@ export function ExamMarksCloseWarning({
       <div className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" />
         <div className="space-y-1">
-          <p className="font-semibold">Some changes remain unsaved</p>
+          <p className="font-semibold">{t('forms.marks.unsavedTitle')}</p>
           <p className="text-xs text-amber-900">
-            {warning.saveError && 'The latest save request failed. '}
+            {warning.saveError && t('forms.marks.latestSaveFailed')}{' '}
             {warning.invalidCount > 0 &&
-              `${warning.invalidCount} ${warning.invalidCount === 1 ? 'mark has' : 'marks have'} validation errors and cannot be saved. `}
+              t('forms.marks.invalidCount', { count: warning.invalidCount })}{' '}
             {warning.pendingValidCount > 0 &&
-              `${warning.pendingValidCount} modified ${warning.pendingValidCount === 1 ? 'mark is' : 'marks are'} still pending. `}
+              t('forms.marks.pendingCount', { count: warning.pendingValidCount })}{' '}
             {warning.clearedExistingCount > 0 &&
-              `${warning.clearedExistingCount} cleared ${warning.clearedExistingCount === 1 ? 'field will' : 'fields will'} not overwrite existing saved marks.`}
+              t('forms.marks.clearedCount', { count: warning.clearedExistingCount })}
           </p>
           <p className="text-xs text-amber-900">
-            Closing discards only changes not yet sent. It does not undo saved
-            marks. A failed request may also have reached the server.
+            {t('forms.marks.discardExplanation')}
           </p>
         </div>
       </div>
@@ -53,7 +54,7 @@ export function ExamMarksCloseWarning({
           className="h-7 px-2.5 text-xs"
           onClick={onKeepEditing}
         >
-          Keep Editing
+          {t('forms.marks.keepEditing')}
         </Button>
         {(warning.saveError !== null || warning.pendingValidCount > 0) && (
           <Button
@@ -63,7 +64,7 @@ export function ExamMarksCloseWarning({
             onClick={() => void onRetry()}
             disabled={isSaving}
           >
-            Retry Save
+            {t('forms.marks.retrySave')}
           </Button>
         )}
         <Button
@@ -73,7 +74,7 @@ export function ExamMarksCloseWarning({
           onClick={onDiscard}
           disabled={isSaving}
         >
-          Discard &amp; Close
+          {t('forms.marks.discardClose')}
         </Button>
       </div>
     </div>

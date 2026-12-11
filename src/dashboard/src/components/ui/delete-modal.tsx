@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Spinner } from './spinner';
+import { useTranslation } from 'react-i18next';
 
 type DeleteModalProps = {
   open: boolean;
@@ -13,13 +14,14 @@ type DeleteModalProps = {
 
 export default function DeleteModal({
   open,
-  title = 'Confirm Delete',
+  title,
   message,
   onConfirm,
   onClose,
   isLoading = false,
   error,
 }: DeleteModalProps) {
+  const { t } = useTranslation();
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const isCloseCase = event.key === 'Escape' && open && !isLoading;
@@ -47,7 +49,9 @@ export default function DeleteModal({
       }}
     >
       <div className="w-[400px] rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="mb-4 text-2xl font-semibold">{title}</h2>
+        <h2 className="mb-4 text-2xl font-semibold">
+          {title ?? t('common.messages.confirmDelete')}
+        </h2>
         <div className="mb-6 text-gray-700">{message}</div>
         {error && (
           <div className="mb-6 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600">
@@ -62,7 +66,7 @@ export default function DeleteModal({
             disabled={isLoading}
             className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300 disabled:cursor-not-allowed"
           >
-            Cancel
+            {t('common.actions.cancel')}
           </button>
 
           <button
@@ -71,7 +75,11 @@ export default function DeleteModal({
             disabled={isLoading}
             className="flex min-w-[80px] items-center justify-center rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isLoading ? <Spinner className="text-white" /> : 'Delete'}
+            {isLoading ? (
+              <Spinner className="text-white" />
+            ) : (
+              t('common.actions.delete')
+            )}
           </button>
         </div>
       </div>

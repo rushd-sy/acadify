@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExamStudentMarkDto } from 'dtos';
+import i18n from '@/i18n';
 import { getApiErrorMessage } from '@/lib/api-error.util';
 import { examService } from '@/services/exam.service';
 import {
@@ -139,7 +140,7 @@ export function useAutoSaveExamMarks({
               batch.some((item) => confirmed.get(item.studentId) !== item.mark)
             ) {
               throw new Error(
-                'The server did not confirm the submitted marks.',
+                i18n.t('forms.marks.unconfirmedSave'),
               );
             }
 
@@ -156,7 +157,7 @@ export function useAutoSaveExamMarks({
 
             const message =
               getApiErrorMessage(error) ??
-              'Failed to save student marks. Please try again.';
+              i18n.t('forms.marks.failedSave');
             saveErrorRef.current = message;
             setSaveError(message);
             setSaveStatus('error');

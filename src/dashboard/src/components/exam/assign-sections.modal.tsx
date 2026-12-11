@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { AssignSectionsForm } from './assign-sections.form';
+import { useTranslation } from 'react-i18next';
 
 type AssignSectionsModalProps = {
   open: boolean;
@@ -20,6 +21,7 @@ export default function AssignSectionsModal({
   onClose,
   onAssignSuccess,
 }: AssignSectionsModalProps) {
+  const { t } = useTranslation();
   const handleAssignSuccess = (): void => {
     onAssignSuccess();
     onClose();
@@ -34,9 +36,9 @@ export default function AssignSectionsModal({
     >
       <DialogContent className="sm:max-w-[550px]">
         <DialogHeader>
-          <DialogTitle>Assign Sections</DialogTitle>
+          <DialogTitle>{t('common.actions.assignSections')}</DialogTitle>
           <DialogDescription>
-            Select sections and configure their exam schedules.
+            {t('forms.assignSections.description')}
           </DialogDescription>
         </DialogHeader>
 

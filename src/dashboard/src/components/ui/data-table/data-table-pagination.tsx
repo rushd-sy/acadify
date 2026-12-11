@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { useTranslation } from 'react-i18next';
 
 type DataTablePaginationProps = {
   currentPage: number;
@@ -13,6 +14,7 @@ export function DataTablePagination({
   onPageChange,
   visiblePages,
 }: DataTablePaginationProps) {
+  const { t } = useTranslation();
   if (pageCount <= 1) return null;
 
   const canGoPrevious = currentPage > 1;
@@ -25,10 +27,12 @@ export function DataTablePagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={!canGoPrevious}
-          aria-label="Previous page"
+          aria-label={t('common.messages.previousPage')}
           className="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-base text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
         >
-          <span aria-hidden="true">‹</span>
+          <span aria-hidden="true" className="rtl:rotate-180">
+            ‹
+          </span>
         </button>
 
         {visiblePages.map((pageItem, index) =>
@@ -62,10 +66,12 @@ export function DataTablePagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={!canGoNext}
-          aria-label="Next page"
+          aria-label={t('common.messages.nextPage')}
           className="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-base text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
         >
-          <span aria-hidden="true">›</span>
+          <span aria-hidden="true" className="rtl:rotate-180">
+            ›
+          </span>
         </button>
       </div>
     </div>

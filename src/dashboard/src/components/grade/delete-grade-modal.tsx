@@ -1,4 +1,5 @@
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslation } from 'react-i18next';
 
 type DeleteGradeModalProps = {
   open: boolean;
@@ -17,6 +18,7 @@ export default function DeleteGradeModal({
   isDeleting,
   error,
 }: DeleteGradeModalProps) {
+  const { t } = useTranslation();
   if (!open) {
     return null;
   }
@@ -24,11 +26,14 @@ export default function DeleteGradeModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-[400px] rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="mb-4 text-2xl font-semibold">Confirm Delete</h2>
+        <h2 className="mb-4 text-2xl font-semibold">
+          {t('common.messages.confirmDelete')}
+        </h2>
 
         <p className="mb-6 text-gray-700">
-          Are you sure you want to delete{' '}
-          <span className="font-semibold">{gradeName}</span>?
+          {t('common.messages.deleteConfirmation', {
+            item: `${t('common.entities.grade')} ${gradeName}`,
+          })}
         </p>
 
         {error && (
@@ -44,7 +49,7 @@ export default function DeleteGradeModal({
             disabled={isDeleting}
             className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300"
           >
-            Cancel
+            {t('common.actions.cancel')}
           </button>
 
           <button
@@ -53,7 +58,11 @@ export default function DeleteGradeModal({
             disabled={isDeleting}
             className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600"
           >
-            {isDeleting ? <Spinner className="text-white" /> : 'Delete'}
+            {isDeleting ? (
+              <Spinner className="text-white" />
+            ) : (
+              t('common.actions.delete')
+            )}
           </button>
         </div>
       </div>

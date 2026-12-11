@@ -1,4 +1,5 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/ui/spinner';
 import type { AutoSaveStatus } from '@/hooks/use-auto-save-exam-marks';
 import type { getUnsavedChangesState } from '@/utils/exam-mark.util';
@@ -12,6 +13,7 @@ export function AutoSaveStatusBadge({
   unsavedState: ReturnType<typeof getUnsavedChangesState>;
   onRetry: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   if (saveStatus === 'saving') {
     return (
       <div
@@ -19,7 +21,7 @@ export function AutoSaveStatusBadge({
         role="status"
       >
         <Spinner className="size-3.5" />
-        <span>Saving...</span>
+        <span>{t('forms.marks.saving')}</span>
       </div>
     );
   }
@@ -32,7 +34,7 @@ export function AutoSaveStatusBadge({
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive hover:bg-destructive/15"
       >
         <AlertCircle className="size-3.5" />
-        <span>Save failed • Retry</span>
+        <span>{t('forms.marks.saveFailedRetry')}</span>
       </button>
     );
   }
@@ -44,7 +46,7 @@ export function AutoSaveStatusBadge({
         role="status"
       >
         <AlertTriangle className="size-3.5 text-amber-700" />
-        <span>Fix invalid marks</span>
+        <span>{t('forms.marks.fixInvalid')}</span>
       </div>
     );
   }
@@ -56,7 +58,7 @@ export function AutoSaveStatusBadge({
         role="status"
       >
         <AlertTriangle className="size-3.5 text-amber-700" />
-        <span>Empty fields restore saved marks on blur</span>
+        <span>{t('forms.marks.clearedRestored')}</span>
       </div>
     );
   }
@@ -68,7 +70,7 @@ export function AutoSaveStatusBadge({
         role="status"
       >
         <Clock className="size-3.5" />
-        <span>Pending save...</span>
+        <span>{t('forms.marks.pendingSave')}</span>
       </div>
     );
   }
@@ -80,14 +82,14 @@ export function AutoSaveStatusBadge({
         role="status"
       >
         <CheckCircle2 className="size-3.5 text-emerald-600" />
-        <span>All changes saved</span>
+        <span>{t('forms.marks.allSaved')}</span>
       </div>
     );
   }
 
   return (
     <div className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground">
-      <span>Auto-save on</span>
+      <span>{t('forms.marks.autosaveOn')}</span>
     </div>
   );
 }

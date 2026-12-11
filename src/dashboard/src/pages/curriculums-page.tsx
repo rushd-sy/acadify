@@ -10,8 +10,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { curriculumService } from '@/services/curriculum.service';
 
 import type { CurriculumDto } from 'dtos';
+import { useTranslation } from 'react-i18next';
 
 export default function CurriculumsPage() {
+  const { t } = useTranslation();
   const [curriculums, setCurriculums] = useState<CurriculumDto[]>([]);
   const [curriculumToEdit, setCurriculumToEdit] =
     useState<CurriculumDto | null>(null);
@@ -26,9 +28,7 @@ export default function CurriculumsPage() {
     openDeleteModal,
     closeDeleteModal,
     handleDelete,
-  } = useDeleteModal<CurriculumDto>(
-    'Failed to delete the curriculum. Please try again later.',
-  );
+  } = useDeleteModal<CurriculumDto>(t('pages.curriculums.failedDelete'));
 
   const fetchCurriculums = async () => {
     try {
@@ -37,7 +37,7 @@ export default function CurriculumsPage() {
       const data = await curriculumService.getAllCurriculums();
       setCurriculums(data);
     } catch {
-      setError('Failed to load curriculums.');
+      setError(t('pages.curriculums.failedLoad'));
     } finally {
       setIsLoading(false);
     }
@@ -56,7 +56,7 @@ export default function CurriculumsPage() {
       })
       .catch(() => {
         if (isMounted) {
-          setError('Failed to load curriculums.');
+          setError(t('pages.curriculums.failedLoad'));
           setIsLoading(false);
         }
       });
@@ -64,7 +64,7 @@ export default function CurriculumsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
   const handleConfirmDelete = async () => {
     await handleDelete(
@@ -93,12 +93,12 @@ export default function CurriculumsPage() {
   const columns: DataTableColumn<CurriculumDto>[] = [
     {
       id: 'name',
-      header: 'Name',
+      header: t('common.fields.name'),
       accessorKey: 'name',
     },
     {
       id: 'description',
-      header: 'Description',
+      header: t('common.fields.description'),
       accessorKey: 'description',
     },
   ];
@@ -106,10 +106,10 @@ export default function CurriculumsPage() {
   return (
     <div className="w-full min-h-screen bg-white p-8">
       <PageHeader
-        title="Curriculums"
-        description="A list of available curriculums."
+        title={t('pages.curriculums.title')}
+        description={t('pages.curriculums.description')}
         action={{
-          label: 'Create Curriculum',
+          label: t('pages.curriculums.create'),
           onClick: () => setIsModalOpen(true),
         }}
       />
@@ -119,22 +119,22 @@ export default function CurriculumsPage() {
         data={curriculums}
         rowKey="id"
         isLoading={isLoading}
-        loadingMessage="Loading..."
+        loadingMessage={t('pages.curriculums.loading')}
         error={error ?? undefined}
-        emptyMessage="No curriculums found."
+        emptyMessage={t('pages.curriculums.empty')}
         actions={(curriculum) => (
           <RowActionsMenu
-            label={`Actions for ${curriculum.name}`}
+            label={t('common.messages.actionsFor', { name: curriculum.name })}
             items={[
               {
-                label: 'Edit',
+                label: t('common.actions.edit'),
                 onSelect: () => {
                   setCurriculumToEdit(curriculum);
                   setIsModalOpen(true);
                 },
               },
               {
-                label: 'Delete',
+                label: t('common.actions.delete'),
                 variant: 'destructive',
                 onSelect: () => openDeleteModal(curriculum),
               },
@@ -145,13 +145,10 @@ export default function CurriculumsPage() {
 
       <DeleteModal
         open={curriculumToDelete !== null}
-        title="Confirm Delete"
-        message={
-          <>
-            Are you sure you want to delete the curriculum{' '}
-            <span className="font-semibold">{curriculumToDelete?.name}</span>?
-          </>
-        }
+        title={t('common.messages.confirmDelete')}
+        message={t('common.messages.deleteConfirmation', {
+          item: `${t('common.entities.curriculum')} ${curriculumToDelete?.name ?? ''}`,
+        })}
         onConfirm={handleConfirmDelete}
         onClose={closeDeleteModal}
         isLoading={isDeleting}
