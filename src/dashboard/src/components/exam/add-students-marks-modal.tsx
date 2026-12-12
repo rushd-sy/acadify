@@ -23,6 +23,7 @@ import type {
 } from 'dtos';
 
 import { AutoSaveStatusBadge } from './auto-save-status-badge';
+import { QuickMarksEntry } from './quick-marks-entry';
 import { ExamMarksCloseWarning } from './exam-marks-close-warning';
 import { Button } from '@/components/ui/button';
 import {
@@ -84,9 +85,11 @@ function AddStudentsMarksContent({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [reloadTrigger, setReloadTrigger] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [quickMode, setQuickMode] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const isClosingRef = useRef(false);
   const [showCloseWarning, setShowCloseWarning] = useState(false);
+  const markInputRefs = useRef(new Map<number, HTMLInputElement>());
 
   const students = useMemo(() => marksData?.marks ?? [], [marksData]);
   const maxScore = marksData?.maxScore ?? exam.maxScore;
@@ -98,6 +101,7 @@ function AddStudentsMarksContent({
     saveError,
     initializeMarks,
     handleMarkChange,
+    saveMarkNow,
     restoreClearedMarks,
     discardPendingMarks,
     flushPendingMarks,
@@ -333,6 +337,31 @@ function AddStudentsMarksContent({
         </div>
       </div>
 
+      {!isLoading && !fetchError && totalStudents > 0 && (
+        <div
+          className="flex gap-2"
+          role="group"
+          aria-label={t('forms.marks.entryMode')}
+        >
+          <Button
+            type="button"
+            variant={quickMode ? 'secondary' : 'default'}
+            aria-pressed={!quickMode}
+            onClick={() => setQuickMode(false)}
+          >
+            {t('forms.marks.tableMode')}
+          </Button>
+          <Button
+            type="button"
+            variant={quickMode ? 'default' : 'secondary'}
+            aria-pressed={quickMode}
+            onClick={() => setQuickMode(true)}
+          >
+            {t('forms.marks.quickMode')}
+          </Button>
+        </div>
+      )}
+
       {/* Body States: Loading / Error / Empty / Table */}
       {isLoading ? (
         <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-xl border border-border bg-white p-8">
@@ -363,6 +392,13 @@ function AddStudentsMarksContent({
             {t('forms.marks.emptyHint', { section: sectionDisplayName })}
           </p>
         </div>
+      ) : quickMode ? (
+        <QuickMarksEntry
+          students={students}
+          maxScore={maxScore}
+          disabled={isClosing}
+          saveMark={saveMarkNow}
+        />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           {/* Search Input & Auto-save Status */}
@@ -498,6 +534,18 @@ function AddStudentsMarksContent({
                             <TableCell className="pe-4 text-end">
                               <div className="inline-flex flex-col items-end gap-1 rtl:items-start">
                                 <input
+                                  ref={(node) => {
+                                    if (node) {
+                                      markInputRefs.current.set(
+                                        student.studentId,
+                                        node,
+                                      );
+                                    } else {
+                                      markInputRefs.current.delete(
+                                        student.studentId,
+                                      );
+                                    }
+                                  }}
                                   type="number"
                                   min={0}
                                   max={maxScore}
@@ -517,6 +565,35 @@ function AddStudentsMarksContent({
                                   onBlur={() =>
                                     restoreClearedMarks(student.studentId)
                                   }
+                                  onKeyDown={(event) => {
+                                    if (event.key !== 'Enter' || isClosing)
+                                      return;
+                                    event.preventDefault();
+                                    if (
+                                      validateMarkInput(
+                                        event.currentTarget.value,
+                                        maxScore,
+                                        t,
+                                      )
+                                    ) {
+                                      return;
+                                    }
+
+                                    const nextStudent = filteredStudents.find(
+                                      ({ rowNumber: nextRow }) =>
+                                        nextRow > rowNumber,
+                                    );
+                                    if (nextStudent) {
+                                      const nextInput =
+                                        markInputRefs.current.get(
+                                          nextStudent.student.studentId,
+                                        );
+                                      nextInput?.focus();
+                                      nextInput?.select();
+                                    } else {
+                                      void handleRequestClose();
+                                    }
+                                  }}
                                   disabled={isClosing}
                                   className={cn(
                                     'h-8 w-28 [appearance:textfield] rounded-lg border bg-white px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
