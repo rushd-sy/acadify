@@ -436,7 +436,7 @@
       "entryMode": "Mark entry mode",
       "tableMode": "Table mode",
       "quickMode": "Quick mode",
-      "quickHint": "Search for a student, select them, press Tab to enter a mark, then press Enter to save.",
+      "quickHint": "Search for a student, use the arrow keys and Enter to select them, then enter a mark and press Enter to save.",
       "quickMarkRequired": "Enter a mark before saving.",
       "quickSave": "Save mark",
       "quickSaved": "Mark saved for {{name}}. Ready for the next student."

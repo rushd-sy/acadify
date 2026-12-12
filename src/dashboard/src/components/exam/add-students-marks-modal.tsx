@@ -590,7 +590,9 @@ function AddStudentsMarksContent({
                                         );
                                       nextInput?.focus();
                                       nextInput?.select();
-                                    } else {
+                                    } else if (
+                                      rowNumber === indexedStudents.length
+                                    ) {
                                       void handleRequestClose();
                                     }
                                   }}
