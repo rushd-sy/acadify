@@ -408,7 +408,31 @@
       "markExceedsMax": "Mark cannot exceed {{max}}.",
       "saving": "Saving...",
       "students_one": "{{count}} student",
-      "students_other": "{{count}} students"
+      "students_other": "{{count}} students",
+      "autosaveDescription": "Enter exam marks for students in this section. Valid marks are saved automatically.",
+      "loadingMarks": "Loading section students and marks...",
+      "loadMarksFailedTitle": "Unable to load students and marks",
+      "finiteMark": "Enter a finite mark.",
+      "retry": "Retry",
+      "saveFailedRetry": "Save failed • Retry",
+      "fixInvalid": "Fix invalid marks",
+      "clearedRestored": "Empty fields restore saved marks on blur",
+      "pendingSave": "Pending save...",
+      "allSaved": "All changes saved",
+      "autosaveOn": "Auto-save on",
+      "unsavedTitle": "Some changes remain unsaved",
+      "latestSaveFailed": "The latest save request failed.",
+      "invalidCount_one": "{{count}} mark has validation errors and cannot be saved.",
+      "invalidCount_other": "{{count}} marks have validation errors and cannot be saved.",
+      "pendingCount_one": "{{count}} modified mark is still pending.",
+      "pendingCount_other": "{{count}} modified marks are still pending.",
+      "clearedCount_one": "{{count}} cleared field will not overwrite existing saved marks.",
+      "clearedCount_other": "{{count}} cleared fields will not overwrite existing saved marks.",
+      "discardExplanation": "Closing discards only changes not yet sent. It does not undo saved marks. A failed request may also have reached the server.",
+      "keepEditing": "Keep Editing",
+      "retrySave": "Retry Save",
+      "discardClose": "Discard & Close",
+      "unconfirmedSave": "The server did not confirm the submitted marks."
     }
   }
 }
