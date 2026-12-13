@@ -432,7 +432,14 @@
       "keepEditing": "Keep Editing",
       "retrySave": "Retry Save",
       "discardClose": "Discard & Close",
-      "unconfirmedSave": "The server did not confirm the submitted marks."
+      "unconfirmedSave": "The server did not confirm the submitted marks.",
+      "entryMode": "Mark entry mode",
+      "tableMode": "Table mode",
+      "quickMode": "Quick mode",
+      "quickHint": "Search for a student, use the arrow keys and Enter to select them, then enter a mark and press Enter to save.",
+      "quickMarkRequired": "Enter a mark before saving.",
+      "quickSave": "Save mark",
+      "quickSaved": "Mark saved for {{name}}. Ready for the next student."
     }
   }
 }

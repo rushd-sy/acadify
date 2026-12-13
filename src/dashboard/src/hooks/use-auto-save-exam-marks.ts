@@ -238,6 +238,21 @@ export function useAutoSaveExamMarks({
     [clearDebounceTimer, flushPendingMarks],
   );
 
+  const saveMarkNow = useCallback(
+    async (studentId: number, value: string): Promise<boolean> => {
+      handleMarkChange(studentId, value);
+      // An earlier request can already be in flight. Flush again after it
+      // settles so this student's latest value is confirmed before returning.
+      await flushPendingMarks();
+      await flushPendingMarks();
+      return (
+        saveErrorRef.current === null &&
+        savedMarksRef.current[studentId] === Number(value)
+      );
+    },
+    [flushPendingMarks, handleMarkChange],
+  );
+
   const restoreClearedMarks = useCallback((studentId?: number) => {
     const nextDraft = { ...latestDraftMarksRef.current };
     let restored = false;
@@ -302,6 +317,7 @@ export function useAutoSaveExamMarks({
     saveError,
     initializeMarks,
     handleMarkChange,
+    saveMarkNow,
     restoreClearedMarks,
     discardPendingMarks,
     flushPendingMarks,
