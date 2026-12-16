@@ -9,6 +9,7 @@ import { SectionModule } from './section/section.module';
 import { ExamModule } from './exam/exam.module';
 import { StudentModule } from './student/student.module';
 import { TeacherFeedbackModule } from './teacher-feedback/teacher-feedback.module';
+import { MessagingModule } from './messaging/messaging.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { TeacherFeedbackModule } from './teacher-feedback/teacher-feedback.modul
     SectionModule,
     ExamModule,
     TeacherFeedbackModule,
+    MessagingModule,
   ],
   controllers: [HealthCheckController],
   providers: [PrismaService],
