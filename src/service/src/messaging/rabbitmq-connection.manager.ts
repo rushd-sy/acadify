@@ -10,6 +10,7 @@ import amqp, {
   ChannelWrapper,
 } from 'amqp-connection-manager';
 import type * as amqplib from 'amqplib';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import {
   MessagingConfigurationError,
@@ -21,9 +22,22 @@ import {
 } from './errors/messaging.errors';
 import type {
   ConsumerHandle,
+  ConsumerRegistrationMode,
+  ConsumerRegistrationState,
   MessagingConfig,
+  QueueType,
 } from './interfaces/messaging.interfaces';
-import { sanitizeErrorMessage } from './messaging.config';
+import {
+  formatAmqpReplyMetadata,
+  formatConfiguredEndpoint,
+  formatSafeErrorSummary,
+  getSafeAmqpReplyText,
+  isReservedDlqQueueName,
+  isTerminalConnectionAuthError,
+  isTerminalConsumerSetupError,
+  logSafeDiagnostic,
+  normalizeAmqpReplyCode,
+} from './messaging.diagnostics';
 import {
   MESSAGING_CONFIG_TOKEN,
   MESSAGING_DEFAULTS,
@@ -31,9 +45,16 @@ import {
   MESSAGING_LIMITS,
 } from './messaging.constants';
 
+interface PublisherChannelState {
+  closed: boolean;
+}
+
 interface PendingPublish {
   eventId: string;
+  exchange: string;
+  routingKey: string;
   channel: amqplib.ConfirmChannel;
+  channelState: PublisherChannelState;
   resolve: () => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout | null;
@@ -65,14 +86,21 @@ interface RetiringWrapperEntry {
 interface ConsumerRegistration {
   id: string;
   queue: string;
+  dlqQueue: string | null;
   routingKeys: string[];
   prefetch: number;
   durable: boolean;
+  queueType: QueueType;
+  deadLetter: boolean;
+  deliveryLimit: number;
+  maxRegistrationAttempts: number | undefined;
+  setupAttempts: number;
   onMessage: RawConsumerParams['onMessage'];
   wrapper: ChannelWrapper;
   activeChannel: amqplib.Channel | null;
   establishingChannel: amqplib.Channel | null;
   consumerTag: string | null;
+  state: ConsumerRegistrationState;
   cancelled: boolean;
   expired: boolean;
   wrapperRetired: boolean;
@@ -83,6 +111,11 @@ interface ConsumerRegistration {
   setupGeneration: number;
   channelGeneration: number;
   pendingSetup: PendingConsumerSetup | null;
+  readySettled: boolean;
+  readyPromise: Promise<void>;
+  resolveReady: () => void;
+  rejectReady: (error: Error) => void;
+  activeHandlers: Set<Promise<void>>;
 }
 
 export interface RawPublishParams {
@@ -101,7 +134,12 @@ export interface RawConsumerParams {
   routingKeys: string[];
   prefetch: number;
   durable: boolean;
+  queueType?: QueueType;
+  deadLetter?: boolean;
+  deliveryLimit?: number;
   registrationTimeoutMs: number;
+  registrationMode?: ConsumerRegistrationMode;
+  maxRegistrationAttempts?: number;
   onMessage: (
     channel: amqplib.Channel,
     message: amqplib.ConsumeMessage,
@@ -117,9 +155,13 @@ export class RabbitMqConnectionManager
   private publisherWrapper: ChannelWrapper | null = null;
   private activePublisherChannel: amqplib.ConfirmChannel | null = null;
   private publisherBackpressured = false;
+  private brokerBlocked = false;
   private readonly inFlightPublishes = new Map<string, PendingPublish>();
+  private readonly inFlightDrainWaiters = new Set<() => void>();
   private readonly pendingRetryWaits = new Set<PendingRetryWait>();
   private readonly consumers = new Map<string, ConsumerRegistration>();
+  private readonly ownedDlqs = new Map<string, string>();
+  private readonly retiringDlqs = new Map<string, string>();
   private readonly retiringWrappersByWrapper = new Map<
     ChannelWrapper,
     RetiringWrapperEntry
@@ -129,8 +171,27 @@ export class RabbitMqConnectionManager
     Set<ChannelWrapper>
   >();
   private readonly activeHandlerPromises = new Set<Promise<void>>();
+  private readonly admittedHandlerContext = new AsyncLocalStorage<boolean>();
   private openingAbortController: AbortController | null = null;
+  private publisherRecoveryTimer: NodeJS.Timeout | null = null;
+  private publisherRecovering = false;
+  private publisherRecoveryPending = false;
+  private isDraining = false;
+  private publishAdmissionClosed = false;
   private isShuttingDown = false;
+  private terminalAuthError: MessagingConnectionError | null = null;
+  private shutdownDeadlineAt: number | null = null;
+  private drainPromise: Promise<void> | null = null;
+  private shutdownPromise: Promise<void> | null = null;
+  private readonly ambiguousPublishErrors = new WeakSet<object>();
+  private readonly publisherChannelStates = new WeakMap<
+    amqplib.ConfirmChannel,
+    PublisherChannelState
+  >();
+  private readonly errorChannelStates = new WeakMap<
+    object,
+    PublisherChannelState
+  >();
 
   constructor(
     @Inject(MESSAGING_CONFIG_TOKEN)
@@ -145,8 +206,11 @@ export class RabbitMqConnectionManager
       return;
     }
 
-    this.logger.log(
-      `Initializing RabbitMQ connection manager for ${this.config.sanitizedUrl}`,
+    logSafeDiagnostic(
+      this.logger,
+      'log',
+      'Initializing RabbitMQ connection manager',
+      { config: this.config },
     );
 
     const handshakeTimeoutMs = Math.min(
@@ -158,11 +222,12 @@ export class RabbitMqConnectionManager
       reconnectTimeInSeconds: this.config.reconnectIntervalMs / 1000,
       heartbeatIntervalInSeconds: this.config.heartbeatIntervalSeconds,
       findServers: () => {
-        if (this.isShuttingDown || !this.config.url) {
+        if (this.isShuttingDown || this.terminalAuthError || !this.config.url) {
           return Promise.reject(
-            new MessagingConnectionError(
-              'RabbitMQ connection aborted because messaging is shutting down',
-            ),
+            this.terminalAuthError ??
+              new MessagingConnectionError(
+                'RabbitMQ connection aborted because messaging is shutting down',
+              ),
           );
         }
         const abortController = new AbortController();
@@ -181,30 +246,63 @@ export class RabbitMqConnectionManager
 
     manager.on('connect', () => {
       this.openingAbortController = null;
-      this.logger.log(
-        `Connected to RabbitMQ broker (${this.config.sanitizedUrl})`,
-      );
+      this.brokerBlocked = false;
+      this.terminalAuthError = null;
+      logSafeDiagnostic(this.logger, 'log', 'Connected to RabbitMQ broker', {
+        config: this.config,
+      });
+      if (
+        this.publisherRecoveryPending &&
+        !this.activePublisherChannel &&
+        !this.publisherRecovering &&
+        !this.publisherRecoveryTimer
+      ) {
+        this.schedulePublisherRecovery(0);
+      }
       this.resumePendingConsumerRecoveries();
     });
 
-    manager.on('disconnect', ({ err }) => {
-      const reason = err
-        ? sanitizeErrorMessage(err.message)
-        : 'unknown disconnect reason';
-      this.logger.warn(`Disconnected from RabbitMQ broker: ${reason}`);
+    manager.on('disconnect', ({ err }: { err?: unknown }) => {
+      const endpoint = this.getBrokerEndpoint();
+      const summary =
+        err !== undefined
+          ? formatSafeErrorSummary(err)
+          : 'category=disconnected';
+      if (err !== undefined) {
+        logSafeDiagnostic(
+          this.logger,
+          'warn',
+          'Disconnected from RabbitMQ broker',
+          { config: this.config, err },
+        );
+      } else {
+        this.logger.warn(
+          `Disconnected from RabbitMQ broker (${endpoint}, ${summary})`,
+        );
+      }
       this.activePublisherChannel = null;
       this.publisherBackpressured = false;
+      this.brokerBlocked = false;
       this.releaseAllRetiringWrappers();
       this.rejectAllInFlightPublishes(
-        new MessagingConnectionError(`RabbitMQ connection lost: ${reason}`),
+        new MessagingConnectionError(
+          `RabbitMQ connection lost (${endpoint}): ${summary}`,
+        ),
       );
     });
 
-    manager.on('connectFailed', ({ err }) => {
+    manager.on('connectFailed', ({ err }: { err: unknown }) => {
       this.openingAbortController = null;
-      this.logger.warn(
-        `RabbitMQ connection attempt failed: ${sanitizeErrorMessage(err.message)}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'RabbitMQ connection attempt failed',
+        { config: this.config, err },
       );
+      if (!this.isShuttingDown && isTerminalConnectionAuthError(err)) {
+        this.handleTerminalConnectionAuthFailure(manager, err);
+        return;
+      }
       if (this.isShuttingDown) {
         // Clear any post-close reconnect timer scheduled by
         // amqp-connection-manager@5.0.1 after _connect() rejects post-close.
@@ -214,20 +312,37 @@ export class RabbitMqConnectionManager
       }
     });
 
-    manager.on('blocked', ({ reason }) => {
-      this.logger.warn(`RabbitMQ connection blocked by broker: ${reason}`);
-    });
-
-    manager.on('unblocked', () => {
-      this.logger.log('RabbitMQ connection unblocked by broker');
-    });
-
-    manager.on('error', (err) => {
-      this.logger.error(
-        `RabbitMQ connection error: ${sanitizeErrorMessage(err.message)}`,
+    manager.on('blocked', () => {
+      this.brokerBlocked = true;
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'RabbitMQ connection blocked by broker',
+        { config: this.config },
       );
     });
 
+    manager.on('unblocked', () => {
+      this.brokerBlocked = false;
+      logSafeDiagnostic(
+        this.logger,
+        'log',
+        'RabbitMQ connection unblocked by broker',
+        { config: this.config },
+      );
+    });
+
+    manager.on('error', (err: unknown) => {
+      logSafeDiagnostic(this.logger, 'error', 'RabbitMQ connection error', {
+        config: this.config,
+        err,
+      });
+    });
+
+    this.createPublisherWrapper(manager);
+  }
+
+  private createPublisherWrapper(manager: AmqpConnectionManager): void {
     const publisherWrapper = manager.createChannel({
       name: 'acadify-publisher',
       confirm: true,
@@ -235,15 +350,16 @@ export class RabbitMqConnectionManager
     });
 
     publisherWrapper.on('connect', () => {
-      this.logger.log(
-        `Publisher channel ready (exchange="${this.config.exchange}")`,
-      );
+      logSafeDiagnostic(this.logger, 'log', 'Publisher channel ready', {
+        config: this.config,
+      });
     });
 
-    publisherWrapper.on('error', (err) => {
-      const message =
-        err instanceof Error ? sanitizeErrorMessage(err.message) : String(err);
-      this.logger.error(`Publisher channel error: ${message}`);
+    publisherWrapper.on('error', (err: unknown) => {
+      logSafeDiagnostic(this.logger, 'error', 'Publisher channel error', {
+        config: this.config,
+        err,
+      });
     });
 
     publisherWrapper.on('close', () => {
@@ -254,38 +370,134 @@ export class RabbitMqConnectionManager
 
     void publisherWrapper
       .addSetup(async (channel: amqplib.ConfirmChannel) => {
-        await this.setupPublisherChannel(channel);
+        if (this.publisherWrapper !== publisherWrapper) {
+          await this.abortStaleChannelSetup(channel);
+          return;
+        }
+        await this.setupPublisherChannel(channel, publisherWrapper);
       })
       .catch((err: unknown) => {
-        const message =
-          err instanceof Error
-            ? sanitizeErrorMessage(err.message)
-            : String(err);
-        this.logger.error(`Failed to set up publisher channel: ${message}`);
+        logSafeDiagnostic(
+          this.logger,
+          'error',
+          'Failed to set up publisher channel',
+          { config: this.config, err },
+        );
+        if (
+          !this.isDraining &&
+          !this.isShuttingDown &&
+          this.publisherWrapper === publisherWrapper &&
+          this.activePublisherChannel === null
+        ) {
+          this.publisherRecovering = false;
+          if (this.connectionManager?.isConnected()) {
+            this.schedulePublisherRecovery(this.config.reconnectIntervalMs);
+          }
+        }
       });
   }
 
-  async onModuleDestroy(): Promise<void> {
-    this.isShuttingDown = true;
+  private schedulePublisherRecovery(
+    delayMs = Math.min(this.config.reconnectIntervalMs, 1000),
+  ): void {
+    if (
+      this.isDraining ||
+      this.isShuttingDown ||
+      !this.connectionManager ||
+      this.activePublisherChannel !== null ||
+      this.publisherRecovering ||
+      this.publisherRecoveryTimer
+    ) {
+      return;
+    }
 
-    const deadlineAt = Date.now() + this.config.shutdownGracePeriodMs;
-    const remainingMs = (): number => Math.max(0, deadlineAt - Date.now());
+    this.publisherRecoveryTimer = setTimeout(() => {
+      this.publisherRecoveryTimer = null;
+      void this.recoverPublisherChannel();
+    }, delayMs);
+  }
+
+  private async recoverPublisherChannel(): Promise<void> {
+    if (
+      this.isDraining ||
+      this.isShuttingDown ||
+      !this.connectionManager ||
+      this.activePublisherChannel !== null
+    ) {
+      return;
+    }
+
+    if (!this.connectionManager.isConnected()) {
+      this.publisherRecoveryPending = true;
+      return;
+    }
+
+    this.publisherRecovering = true;
+    this.publisherRecoveryPending = false;
+
+    await this.closePublisherWrapper();
+
+    if (
+      this.isDraining ||
+      this.isShuttingDown ||
+      !this.connectionManager ||
+      this.activePublisherChannel !== null
+    ) {
+      this.publisherRecovering = false;
+      return;
+    }
+
+    if (!this.connectionManager.isConnected()) {
+      this.publisherRecoveryPending = true;
+      this.publisherRecovering = false;
+      return;
+    }
+
+    this.createPublisherWrapper(this.connectionManager);
+  }
+
+  beginDrain(): Promise<void> {
+    if (!this.drainPromise) {
+      this.drainPromise = this.performDrain();
+    }
+    return this.drainPromise;
+  }
+
+  onModuleDestroy(): Promise<void> {
+    if (!this.shutdownPromise) {
+      this.shutdownPromise = this.performShutdown();
+    }
+    return this.shutdownPromise;
+  }
+
+  private async performDrain(): Promise<void> {
+    this.isDraining = true;
+    this.shutdownDeadlineAt ??= Date.now() + this.config.shutdownGracePeriodMs;
+    const remainingMs = (): number =>
+      Math.max(0, (this.shutdownDeadlineAt ?? 0) - Date.now());
 
     this.stopPendingRegistrationsAndRecoveries();
-    this.rejectAllPendingRetryWaits(
-      new MessagingConnectionError('Messaging infrastructure is shutting down'),
-    );
-    this.rejectAllInFlightPublishes(
-      new MessagingConnectionError('Messaging infrastructure is shutting down'),
-    );
-    this.publisherBackpressured = false;
 
     if (!this.connectionManager) {
+      this.publishAdmissionClosed = true;
+      this.isShuttingDown = true;
+      this.rejectAllPendingRetryWaits(
+        new MessagingConnectionError(
+          'Messaging infrastructure is shutting down',
+        ),
+      );
+      this.rejectAllInFlightPublishes(
+        new MessagingConnectionError(
+          'Messaging infrastructure is shutting down',
+        ),
+      );
+      this.publisherBackpressured = false;
+      this.brokerBlocked = false;
       return;
     }
 
     this.logger.log(
-      `Shutting down RabbitMQ messaging infrastructure (budget=${this.config.shutdownGracePeriodMs}ms)...`,
+      `Draining RabbitMQ messaging infrastructure (budget=${this.config.shutdownGracePeriodMs}ms)...`,
     );
 
     const cancelBudgetMs = Math.min(
@@ -307,6 +519,40 @@ export class RabbitMqConnectionManager
       );
     }
 
+    this.publishAdmissionClosed = true;
+    this.rejectAllPendingRetryWaits(
+      new MessagingConnectionError('Messaging infrastructure is shutting down'),
+    );
+
+    if (this.countUnsettledInFlightPublishes() > 0) {
+      await this.runShutdownPhase(
+        'Publisher confirm draining',
+        () => this.waitForInFlightPublishes(),
+        remainingMs(),
+      );
+    }
+
+    this.isShuttingDown = true;
+    this.rejectAllInFlightPublishes(
+      new MessagingConnectionError('Messaging infrastructure is shutting down'),
+    );
+    this.publisherBackpressured = false;
+    this.brokerBlocked = false;
+  }
+
+  private async performShutdown(): Promise<void> {
+    await this.beginDrain();
+
+    if (!this.connectionManager) {
+      this.consumers.clear();
+      this.ownedDlqs.clear();
+      this.retiringDlqs.clear();
+      return;
+    }
+
+    const remainingMs = (): number =>
+      Math.max(0, (this.shutdownDeadlineAt ?? 0) - Date.now());
+
     await this.runShutdownPhase(
       'Channel cleanup',
       async () => {
@@ -325,8 +571,11 @@ export class RabbitMqConnectionManager
     // Attach rejection handling immediately so late or post-deadline rejections
     // from manager.close() never surface as unhandled promise rejections.
     const connectionClosePromise = manager.close().catch((err: unknown) => {
-      this.logger.warn(
-        `Error closing RabbitMQ connection manager: ${this.formatError(err)}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Error closing RabbitMQ connection manager',
+        { config: this.config, err },
       );
       throw err;
     });
@@ -360,6 +609,8 @@ export class RabbitMqConnectionManager
     }
 
     this.consumers.clear();
+    this.ownedDlqs.clear();
+    this.retiringDlqs.clear();
     this.releaseAllRetiringWrappers();
     this.publisherWrapper = null;
     this.activePublisherChannel = null;
@@ -369,11 +620,37 @@ export class RabbitMqConnectionManager
   }
 
   isShutdownInProgress(): boolean {
-    return this.isShuttingDown;
+    return this.isShuttingDown || this.publishAdmissionClosed;
+  }
+
+  isPublishBlockedForCaller(): boolean {
+    if (this.isShuttingDown || this.publishAdmissionClosed) {
+      return true;
+    }
+    if (!this.isDraining) {
+      return false;
+    }
+    return this.admittedHandlerContext.getStore() !== true;
+  }
+
+  isAmbiguousPublishError(err: unknown): boolean {
+    if (typeof err !== 'object' || err === null) {
+      return false;
+    }
+    if (this.ambiguousPublishErrors.has(err)) {
+      return true;
+    }
+    return this.errorChannelStates.get(err)?.closed === true;
   }
 
   waitForRetryDelay(delayMs: number): Promise<void> {
-    if (this.isShuttingDown) {
+    if (this.terminalAuthError) {
+      return Promise.reject(
+        new MessagingConnectionError(this.terminalAuthError.message),
+      );
+    }
+
+    if (this.isPublishBlockedForCaller()) {
       return Promise.reject(
         new MessagingConnectionError(
           'Cannot retry publish: RabbitMQ messaging is shutting down',
@@ -393,6 +670,10 @@ export class RabbitMqConnectionManager
     });
   }
 
+  hasTerminalAuthError(): boolean {
+    return this.terminalAuthError !== null;
+  }
+
   isConfigured(): boolean {
     return this.config.url !== null;
   }
@@ -410,7 +691,11 @@ export class RabbitMqConnectionManager
       );
     }
 
-    if (this.isShuttingDown) {
+    if (this.terminalAuthError) {
+      throw new MessagingConnectionError(this.terminalAuthError.message);
+    }
+
+    if (this.isPublishBlockedForCaller()) {
       throw new MessagingConnectionError(
         'Cannot publish event: RabbitMQ messaging is shutting down',
       );
@@ -420,6 +705,12 @@ export class RabbitMqConnectionManager
     if (!this.connectionManager?.isConnected() || !channel) {
       throw new MessagingConnectionError(
         'RabbitMQ publisher channel is currently unavailable',
+      );
+    }
+
+    if (this.brokerBlocked) {
+      throw new MessagingConnectionError(
+        'RabbitMQ connection is blocked by broker resource alarm; awaiting unblock',
       );
     }
 
@@ -436,6 +727,9 @@ export class RabbitMqConnectionManager
       );
     }
 
+    const channelState = this.publisherChannelStates.get(channel) ?? {
+      closed: false,
+    };
     const publishAttemptId = randomUUID();
 
     return new Promise<void>((resolve, reject) => {
@@ -448,16 +742,20 @@ export class RabbitMqConnectionManager
         // channel closure so timed-out writes do not free transport capacity.
         entry.callerSettled = true;
         entry.timer = null;
+        this.notifyInFlightPublishesIfEmpty();
         reject(
           new MessagingTimeoutError(
-            `Publishing event "${params.eventId}" timed out after ${params.timeoutMs}ms; delivery outcome is ambiguous because broker confirmation is still pending`,
+            `Publishing event timed out after ${params.timeoutMs}ms; delivery outcome is ambiguous because broker confirmation is still pending`,
           ),
         );
       }, params.timeoutMs);
 
       const pendingEntry: PendingPublish = {
         eventId: params.eventId,
+        exchange: this.config.exchange,
+        routingKey: params.routingKey,
         channel,
+        channelState,
         resolve,
         reject,
         timer,
@@ -487,7 +785,7 @@ export class RabbitMqConnectionManager
           params.routingKey,
           params.content,
           publishOptions,
-          (err) => {
+          (err: unknown) => {
             const pending = this.inFlightPublishes.get(publishAttemptId);
             if (!pending) {
               return;
@@ -497,15 +795,15 @@ export class RabbitMqConnectionManager
               clearTimeout(pending.timer);
               pending.timer = null;
             }
+            this.notifyInFlightPublishesIfEmpty();
 
             if (pending.callerSettled) {
               if (err) {
-                const reason =
-                  err instanceof Error
-                    ? sanitizeErrorMessage(err.message)
-                    : String(err);
-                this.logger.warn(
-                  `Late publish confirmation failure after caller settlement for event "${pending.eventId}": ${reason}`,
+                logSafeDiagnostic(
+                  this.logger,
+                  'warn',
+                  'Late publish confirmation failure after caller settlement',
+                  { config: this.config, err },
                 );
               }
               return;
@@ -514,16 +812,24 @@ export class RabbitMqConnectionManager
             pending.callerSettled = true;
 
             if (err) {
-              const reason =
-                err instanceof Error
-                  ? sanitizeErrorMessage(err.message)
-                  : String(err);
-              pending.reject(
-                new MessagingConnectionError(
-                  `Broker rejected or failed publish confirmation for event "${params.eventId}": ${reason}`,
-                  { cause: err },
-                ),
+              const endpoint = this.getBrokerEndpoint();
+              const isChannelCloseError =
+                pending.channelState.closed ||
+                (err instanceof Error && err.message === 'channel closed');
+              if (isChannelCloseError && typeof err === 'object') {
+                this.ambiguousPublishErrors.add(err);
+              }
+              if (typeof err === 'object') {
+                this.errorChannelStates.set(err, pending.channelState);
+              }
+              const wrapped = new MessagingConnectionError(
+                `Broker rejected or failed publish confirmation (${endpoint}): ${formatSafeErrorSummary(err)}`,
               );
+              if (isChannelCloseError) {
+                this.ambiguousPublishErrors.add(wrapped);
+              }
+              this.errorChannelStates.set(wrapped, pending.channelState);
+              pending.reject(wrapped);
               return;
             }
 
@@ -538,8 +844,11 @@ export class RabbitMqConnectionManager
 
         if (!hasBufferSpace) {
           this.publisherBackpressured = true;
-          this.logger.warn(
-            `Publisher channel write buffer full after handoff of event "${params.eventId}"; pausing new writes until drain or channel replacement`,
+          logSafeDiagnostic(
+            this.logger,
+            'warn',
+            'Publisher channel write buffer full after handoff; pausing new writes until drain or channel replacement',
+            { config: this.config },
           );
         }
       } catch (err: unknown) {
@@ -550,6 +859,7 @@ export class RabbitMqConnectionManager
             clearTimeout(pending.timer);
             pending.timer = null;
           }
+          this.notifyInFlightPublishesIfEmpty();
           if (pending.callerSettled) {
             return;
           }
@@ -557,8 +867,7 @@ export class RabbitMqConnectionManager
         }
         reject(
           new MessagingConnectionError(
-            `Failed to write event "${params.eventId}" to RabbitMQ channel: ${this.formatError(err)}`,
-            { cause: err },
+            `Failed to write event to RabbitMQ channel (${this.getBrokerEndpoint()}): ${formatSafeErrorSummary(err)}`,
           ),
         );
       }
@@ -572,22 +881,78 @@ export class RabbitMqConnectionManager
       );
     }
 
-    if (this.isShuttingDown) {
+    if (this.isDraining || this.isShuttingDown) {
       throw new MessagingConnectionError(
         'Cannot register consumer: RabbitMQ messaging is shutting down',
       );
     }
 
+    if (isReservedDlqQueueName(params.queue)) {
+      throw new MessagingConsumerRegistrationError(
+        `Cannot register consumer on reserved dead-letter queue suffix "${MESSAGING_DEFAULTS.DLQ_SUFFIX}"`,
+      );
+    }
+
+    if (this.terminalAuthError) {
+      const authFailure = new MessagingConsumerRegistrationError(
+        `Cannot register consumer: broker authentication failed (${this.getBrokerEndpoint()}): ${formatSafeErrorSummary(this.terminalAuthError)}`,
+      );
+      if (params.registrationMode === 'background') {
+        const rejected = Promise.reject(authFailure);
+        rejected.catch(() => undefined);
+        return {
+          queue: params.queue,
+          whenReady: () => rejected,
+          getState: () => 'failed',
+          cancel: () => Promise.resolve(),
+        };
+      }
+      throw authFailure;
+    }
+
+    const deadLetter =
+      params.deadLetter ??
+      (params.durable && (params.queueType ?? 'quorum') === 'quorum');
+    const dlqQueue = deadLetter
+      ? `${params.queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`
+      : null;
+
     if (this.consumers.has(params.queue)) {
       throw new MessagingConsumerRegistrationError(
-        `A consumer is already registered for queue "${params.queue}"`,
+        'A consumer is already registered for the requested queue',
       );
     }
 
     if (this.retiringQueueWrappers.has(params.queue)) {
       throw new MessagingConsumerRegistrationError(
-        `Previous consumer cleanup is still in progress for queue "${params.queue}"`,
+        'Previous consumer cleanup is still in progress for the requested queue',
       );
+    }
+
+    if (
+      this.ownedDlqs.has(params.queue) ||
+      this.retiringDlqs.has(params.queue)
+    ) {
+      throw new MessagingConsumerRegistrationError(
+        'Cannot register consumer: requested queue is already owned as a dead-letter queue',
+      );
+    }
+
+    if (dlqQueue) {
+      if (
+        this.consumers.has(dlqQueue) ||
+        this.retiringQueueWrappers.has(dlqQueue)
+      ) {
+        throw new MessagingConsumerRegistrationError(
+          'Cannot reserve dead-letter queue: target dead-letter queue is already owned by a consumer',
+        );
+      }
+
+      if (this.ownedDlqs.has(dlqQueue) || this.retiringDlqs.has(dlqQueue)) {
+        throw new MessagingConsumerRegistrationError(
+          'Cannot reserve dead-letter queue: dead-letter queue ownership collides with another consumer',
+        );
+      }
     }
 
     const registrationId = randomUUID();
@@ -597,17 +962,35 @@ export class RabbitMqConnectionManager
       json: false,
     });
 
+    let resolveReady!: () => void;
+    let rejectReady!: (error: Error) => void;
+    const readyPromise = new Promise<void>((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
+    });
+    // Prevent spurious unhandled rejections when background callers do not
+    // immediately attach a handler to whenReady(); explicit awaits still see the rejection.
+    readyPromise.catch(() => undefined);
+
     const registration: ConsumerRegistration = {
       id: registrationId,
       queue: params.queue,
+      dlqQueue,
       routingKeys: [...params.routingKeys],
       prefetch: params.prefetch,
       durable: params.durable,
+      queueType: params.queueType ?? (params.durable ? 'quorum' : 'classic'),
+      deadLetter,
+      deliveryLimit:
+        params.deliveryLimit ?? MESSAGING_DEFAULTS.QUORUM_DELIVERY_LIMIT,
+      maxRegistrationAttempts: params.maxRegistrationAttempts,
+      setupAttempts: 0,
       onMessage: params.onMessage,
       wrapper,
       activeChannel: null,
       establishingChannel: null,
       consumerTag: null,
+      state: 'pending',
       cancelled: false,
       expired: false,
       wrapperRetired: false,
@@ -618,44 +1001,68 @@ export class RabbitMqConnectionManager
       setupGeneration: 0,
       channelGeneration: 0,
       pendingSetup: null,
+      readySettled: false,
+      readyPromise,
+      resolveReady,
+      rejectReady,
+      activeHandlers: new Set<Promise<void>>(),
     };
 
-    // Reserve queue entry immediately to prevent concurrent duplicate registrations.
+    // Reserve queue and DLQ ownership immediately to prevent concurrent
+    // duplicate registrations or source/DLQ collisions.
     this.consumers.set(params.queue, registration);
+    if (dlqQueue) {
+      this.ownedDlqs.set(dlqQueue, params.queue);
+    }
     this.attachConsumerWrapperListeners(registration, wrapper);
 
-    try {
-      await this.awaitConsumerSetup(
-        wrapper,
-        registration,
-        params.registrationTimeoutMs,
-        true,
-      );
-    } catch (err: unknown) {
-      registration.cancelled = true;
-      registration.expired = true;
-      if (registration.pendingSetup?.wrapper === wrapper) {
-        registration.pendingSetup = null;
+    if (params.registrationMode === 'background') {
+      void wrapper
+        .addSetup((channel: amqplib.Channel) =>
+          this.runConsumerSetup(registration, wrapper, channel),
+        )
+        .catch((err: unknown) => {
+          if (this.isRegistrationActive(registration, wrapper)) {
+            logSafeDiagnostic(
+              this.logger,
+              'warn',
+              'Background consumer setup attempt failed; recovery remains scheduled',
+              { config: this.config, err },
+            );
+          }
+        });
+    } else {
+      try {
+        await this.awaitConsumerSetup(
+          wrapper,
+          registration,
+          params.registrationTimeoutMs,
+          true,
+        );
+      } catch (err: unknown) {
+        const failureError =
+          err instanceof Error
+            ? err
+            : new MessagingConsumerRegistrationError(
+                'Failed to initialize consumer',
+              );
+        const closePromise = this.closeWrapperBounded(
+          params.queue,
+          registration.wrapper,
+          MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
+        );
+        this.failRegistrationTerminally(registration, failureError, 'failed');
+        await closePromise;
+        throw err;
       }
-      if (registration.recoveryTimer) {
-        clearTimeout(registration.recoveryTimer);
-        registration.recoveryTimer = null;
-      }
-      if (this.consumers.get(params.queue) === registration) {
-        this.consumers.delete(params.queue);
-      }
-      await this.closeWrapperBounded(
-        params.queue,
-        registration.wrapper,
-        MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
-      );
-      throw err;
     }
 
     let cancelPromise: Promise<void> | null = null;
 
     return {
       queue: params.queue,
+      whenReady: () => registration.readyPromise,
+      getState: () => registration.state,
       cancel: () => {
         if (!cancelPromise) {
           cancelPromise = this.unregisterConsumer(
@@ -689,11 +1096,23 @@ export class RabbitMqConnectionManager
     }
 
     entry.cancelled = true;
+    if (entry.state !== 'failed') {
+      entry.state = 'cancelled';
+    }
     entry.recoveryPending = false;
     entry.pendingSetup = null;
     if (entry.recoveryTimer) {
       clearTimeout(entry.recoveryTimer);
       entry.recoveryTimer = null;
+    }
+
+    if (!entry.readySettled) {
+      entry.readySettled = true;
+      entry.rejectReady(
+        new MessagingConsumerRegistrationError(
+          'Consumer registration was cancelled before becoming ready',
+        ),
+      );
     }
 
     entry.unregisterPromise = this.performUnregisterConsumer(queue, entry);
@@ -712,21 +1131,42 @@ export class RabbitMqConnectionManager
             MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
           );
         } catch (err: unknown) {
-          this.logger.warn(
-            `Failed to cancel consumer tag for queue "${queue}": ${this.formatError(err)}`,
+          logSafeDiagnostic(
+            this.logger,
+            'warn',
+            'Failed to cancel consumer tag',
+            {
+              config: this.config,
+              err,
+            },
           );
         }
-        entry.activeChannel = null;
-        entry.consumerTag = null;
       }
+
+      if (entry.activeHandlers.size > 0) {
+        try {
+          await this.runWithTimeout(
+            Promise.allSettled(Array.from(entry.activeHandlers)),
+            this.config.shutdownGracePeriodMs,
+          );
+        } catch (err: unknown) {
+          logSafeDiagnostic(
+            this.logger,
+            'warn',
+            'Timed out waiting for active consumer handlers during cancellation',
+            { config: this.config, err },
+          );
+        }
+      }
+
+      entry.activeChannel = null;
+      entry.consumerTag = null;
     } finally {
-      // Establish retirement ownership before releasing the queue reservation
-      // so concurrent registrations cannot allocate a replacement prematurely.
+      // Establish retirement ownership before releasing queue/DLQ reservations
+      // so concurrent registrations cannot allocate a colliding resource prematurely.
       entry.wrapperRetired = true;
       this.startRetiringWrapper(queue, entry.wrapper);
-      if (this.consumers.get(queue) === entry) {
-        this.consumers.delete(queue);
-      }
+      this.releaseConsumerReservation(entry);
     }
 
     await this.closeWrapperBounded(
@@ -735,17 +1175,32 @@ export class RabbitMqConnectionManager
       MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
     );
 
-    this.logger.log(`Consumer unregistered for queue "${queue}"`);
+    logSafeDiagnostic(this.logger, 'log', 'Consumer unregistered', {
+      config: this.config,
+    });
+  }
+
+  private getDlxExchangeName(): string {
+    return `${this.config.exchange}${MESSAGING_DEFAULTS.DLX_EXCHANGE_SUFFIX}`;
   }
 
   private async setupPublisherChannel(
     channel: amqplib.ConfirmChannel,
+    ownerWrapper: ChannelWrapper,
   ): Promise<void> {
     await channel.assertExchange(
       this.config.exchange,
       MESSAGING_DEFAULTS.EXCHANGE_TYPE,
       { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
     );
+    await channel.assertExchange(
+      this.getDlxExchangeName(),
+      MESSAGING_DEFAULTS.DLX_EXCHANGE_TYPE,
+      { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+    );
+
+    const channelState: PublisherChannelState = { closed: false };
+    this.publisherChannelStates.set(channel, channelState);
 
     const onReturn = (msg: amqplib.Message): void => {
       this.handleReturnedMessage(msg);
@@ -757,19 +1212,24 @@ export class RabbitMqConnectionManager
       }
     };
 
-    const onError = (err: Error): void => {
-      this.logger.error(
-        `Underlying publisher channel error: ${sanitizeErrorMessage(err.message)}`,
+    const onError = (err: unknown): void => {
+      logSafeDiagnostic(
+        this.logger,
+        'error',
+        'Underlying publisher channel error',
+        { config: this.config, err },
       );
     };
 
     const onClose = (): void => {
+      channelState.closed = true;
       channel.removeListener('return', onReturn);
       channel.removeListener('drain', onDrain);
       channel.removeListener('error', onError);
       channel.removeListener('close', onClose);
 
-      if (this.activePublisherChannel === channel) {
+      const wasActive = this.activePublisherChannel === channel;
+      if (wasActive) {
         this.activePublisherChannel = null;
         this.publisherBackpressured = false;
       }
@@ -777,6 +1237,25 @@ export class RabbitMqConnectionManager
         channel,
         new MessagingConnectionError('RabbitMQ publisher channel closed'),
       );
+
+      if (
+        wasActive &&
+        !this.isDraining &&
+        !this.isShuttingDown &&
+        this.publisherWrapper === ownerWrapper
+      ) {
+        logSafeDiagnostic(
+          this.logger,
+          'warn',
+          'Publisher channel closed unexpectedly; scheduling recovery',
+          { config: this.config },
+        );
+        if (this.connectionManager?.isConnected()) {
+          this.schedulePublisherRecovery();
+        } else {
+          this.publisherRecoveryPending = true;
+        }
+      }
     };
 
     channel.on('return', onReturn);
@@ -785,6 +1264,12 @@ export class RabbitMqConnectionManager
     channel.on('close', onClose);
 
     this.publisherBackpressured = false;
+    this.publisherRecovering = false;
+    this.publisherRecoveryPending = false;
+    if (this.publisherRecoveryTimer) {
+      clearTimeout(this.publisherRecoveryTimer);
+      this.publisherRecoveryTimer = null;
+    }
     this.activePublisherChannel = channel;
   }
 
@@ -795,8 +1280,10 @@ export class RabbitMqConnectionManager
       exchange: string;
       routingKey: string;
     };
-    const replyCode = fields.replyCode ?? 312;
-    const replyText = fields.replyText ?? 'NO_ROUTE';
+    const replyCode = normalizeAmqpReplyCode(fields.replyCode);
+    const replyText = getSafeAmqpReplyText(replyCode);
+
+    const replyMetadata = formatAmqpReplyMetadata(replyCode);
 
     const rawHeader: unknown =
       msg.properties.headers?.[MESSAGING_HEADERS.PUBLISH_CORRELATION_ID];
@@ -804,8 +1291,11 @@ export class RabbitMqConnectionManager
       typeof rawHeader === 'string' ? rawHeader : undefined;
 
     if (!publishAttemptId) {
-      this.logger.warn(
-        `Received unroutable returned message without correlation header (exchange="${fields.exchange}", routingKey="${fields.routingKey}", replyCode=${replyCode})`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        `Received unroutable returned message without correlation header (${replyMetadata})`,
+        { config: this.config },
       );
       return;
     }
@@ -816,8 +1306,8 @@ export class RabbitMqConnectionManager
     }
 
     const unroutableError = new MessagingUnroutableError({
-      exchange: fields.exchange,
-      routingKey: fields.routingKey,
+      exchange: pending.exchange,
+      routingKey: pending.routingKey,
       replyCode,
       replyText,
     });
@@ -827,8 +1317,11 @@ export class RabbitMqConnectionManager
     // Keep entry in inFlightPublishes until the corresponding basic.ack confirm
     // callback fires or the channel closes, while settling the caller immediately.
     if (pending.callerSettled) {
-      this.logger.warn(
-        `Received late mandatory return after caller timeout for event "${pending.eventId}" (routingKey="${fields.routingKey}", replyCode=${replyCode})`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        `Received late mandatory return after caller timeout (${replyMetadata})`,
+        { config: this.config },
       );
       return;
     }
@@ -845,33 +1338,38 @@ export class RabbitMqConnectionManager
     channel: amqplib.ConfirmChannel,
     error: Error,
   ): void {
-    for (const [publishAttemptId, pending] of this.inFlightPublishes) {
-      if (pending.channel !== channel) {
-        continue;
-      }
-      this.inFlightPublishes.delete(publishAttemptId);
-      if (pending.timer) {
-        clearTimeout(pending.timer);
-        pending.timer = null;
-      }
-      if (!pending.callerSettled) {
-        pending.callerSettled = true;
-        pending.reject(error);
-      }
-    }
+    this.rejectInFlightPublishes(error, channel);
   }
 
   private rejectAllInFlightPublishes(error: Error): void {
+    this.rejectInFlightPublishes(error);
+  }
+
+  private rejectInFlightPublishes(
+    error: Error,
+    targetChannel?: amqplib.ConfirmChannel,
+  ): void {
+    let removed = false;
     for (const [publishAttemptId, pending] of this.inFlightPublishes) {
+      if (targetChannel && pending.channel !== targetChannel) {
+        continue;
+      }
       this.inFlightPublishes.delete(publishAttemptId);
+      removed = true;
       if (pending.timer) {
         clearTimeout(pending.timer);
         pending.timer = null;
       }
       if (!pending.callerSettled) {
         pending.callerSettled = true;
+        if (!pending.returnedError) {
+          this.ambiguousPublishErrors.add(error);
+        }
         pending.reject(error);
       }
+    }
+    if (removed) {
+      this.notifyInFlightPublishesIfEmpty();
     }
   }
 
@@ -879,8 +1377,9 @@ export class RabbitMqConnectionManager
     registration: ConsumerRegistration,
     wrapper: ChannelWrapper,
   ): void {
-    wrapper.on('error', (err) => {
+    wrapper.on('error', (err: unknown) => {
       if (
+        this.isDraining ||
         this.isShuttingDown ||
         registration.cancelled ||
         registration.wrapper !== wrapper
@@ -888,24 +1387,34 @@ export class RabbitMqConnectionManager
         return;
       }
 
-      const reason = this.formatError(err);
-      this.logger.error(
-        `Consumer channel error for queue "${registration.queue}": ${reason}`,
-      );
+      const endpoint = this.getBrokerEndpoint();
+      const summary = formatSafeErrorSummary(err);
+      logSafeDiagnostic(this.logger, 'error', 'Consumer channel error', {
+        config: this.config,
+        err,
+      });
 
       const pending = registration.pendingSetup;
       if (pending && pending.wrapper === wrapper) {
         registration.pendingSetup = null;
         pending.reject(
-          err instanceof Error
-            ? new MessagingConsumerRegistrationError(
-                `Failed to initialize consumer for queue "${registration.queue}": ${reason}`,
-                { cause: err },
-              )
-            : new MessagingConsumerRegistrationError(
-                `Failed to initialize consumer for queue "${registration.queue}"`,
-              ),
+          new MessagingConsumerRegistrationError(
+            `Failed to initialize consumer (${endpoint}): ${summary}`,
+          ),
         );
+        return;
+      }
+
+      if (!registration.readySettled && isTerminalConsumerSetupError(err)) {
+        const regErr = new MessagingConsumerRegistrationError(
+          `Terminal consumer setup failure (${endpoint}): ${summary}`,
+        );
+        void this.closeWrapperBounded(
+          registration.queue,
+          wrapper,
+          MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
+        );
+        this.failRegistrationTerminally(registration, regErr, 'failed');
       }
     });
   }
@@ -915,6 +1424,7 @@ export class RabbitMqConnectionManager
     wrapper: ChannelWrapper,
   ): boolean {
     return (
+      !this.isDraining &&
       !this.isShuttingDown &&
       !registration.cancelled &&
       !registration.expired &&
@@ -927,6 +1437,86 @@ export class RabbitMqConnectionManager
     channel: amqplib.Channel,
   ): Promise<void> {
     await channel.close().catch(() => undefined);
+  }
+
+  private async provisionConsumerTopology(
+    channel: amqplib.Channel,
+    registration: ConsumerRegistration,
+    isSetupCurrent: () => boolean,
+  ): Promise<boolean> {
+    await channel.assertExchange(
+      this.config.exchange,
+      MESSAGING_DEFAULTS.EXCHANGE_TYPE,
+      { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+    );
+
+    if (!isSetupCurrent()) {
+      return false;
+    }
+
+    const sourceArguments: Record<string, string | number> = {};
+    if (registration.queueType === 'quorum') {
+      sourceArguments['x-queue-type'] = 'quorum';
+    }
+
+    if (registration.deadLetter) {
+      const dlxExchange = this.getDlxExchangeName();
+      const dlqName =
+        registration.dlqQueue ??
+        `${registration.queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`;
+
+      await channel.assertExchange(
+        dlxExchange,
+        MESSAGING_DEFAULTS.DLX_EXCHANGE_TYPE,
+        { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+      );
+
+      const dlqReply = await channel.assertQueue(dlqName, {
+        durable: true,
+        arguments: {
+          'x-queue-type': 'quorum',
+        },
+      });
+      if (dlqReply.consumerCount > 0) {
+        throw new MessagingConsumerRegistrationError(
+          'Refusing to adopt existing dead-letter queue with active consumer(s)',
+        );
+      }
+      await channel.bindQueue(dlqName, dlxExchange, dlqName);
+
+      sourceArguments['x-dead-letter-exchange'] = dlxExchange;
+      sourceArguments['x-dead-letter-routing-key'] = dlqName;
+      if (registration.queueType === 'quorum') {
+        sourceArguments['x-dead-letter-strategy'] = 'at-least-once';
+        sourceArguments['x-overflow'] = 'reject-publish';
+        sourceArguments['x-delivery-limit'] = registration.deliveryLimit;
+      }
+    }
+
+    await channel.assertQueue(registration.queue, {
+      durable: registration.durable,
+      ...(Object.keys(sourceArguments).length > 0
+        ? { arguments: sourceArguments }
+        : {}),
+    });
+
+    for (const routingKey of registration.routingKeys) {
+      if (!isSetupCurrent()) {
+        return false;
+      }
+      await channel.bindQueue(
+        registration.queue,
+        this.config.exchange,
+        routingKey,
+      );
+    }
+
+    if (!isSetupCurrent()) {
+      return false;
+    }
+
+    await channel.prefetch(registration.prefetch);
+    return isSetupCurrent();
   }
 
   private async runConsumerSetup(
@@ -955,72 +1545,61 @@ export class RabbitMqConnectionManager
     }
 
     const channelGeneration = ++registration.channelGeneration;
+    registration.setupAttempts += 1;
+
+    const isSetupCurrent = (): boolean =>
+      this.isRegistrationActive(registration, wrapper) &&
+      registration.channelGeneration === channelGeneration;
 
     const isOwnedChannel = (): boolean =>
-      this.isRegistrationActive(registration, wrapper) &&
-      registration.channelGeneration === channelGeneration &&
+      isSetupCurrent() &&
       (registration.activeChannel === channel ||
         registration.establishingChannel === channel);
 
     try {
-      await channel.assertExchange(
-        this.config.exchange,
-        MESSAGING_DEFAULTS.EXCHANGE_TYPE,
-        { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+      const topologyReady = await this.provisionConsumerTopology(
+        channel,
+        registration,
+        isSetupCurrent,
       );
-
-      if (
-        !this.isRegistrationActive(registration, wrapper) ||
-        registration.channelGeneration !== channelGeneration
-      ) {
-        await this.abortStaleChannelSetup(channel);
-        return;
-      }
-
-      await channel.assertQueue(registration.queue, {
-        durable: registration.durable,
-      });
-
-      for (const routingKey of registration.routingKeys) {
-        if (
-          !this.isRegistrationActive(registration, wrapper) ||
-          registration.channelGeneration !== channelGeneration
-        ) {
-          await this.abortStaleChannelSetup(channel);
-          return;
-        }
-        await channel.bindQueue(
-          registration.queue,
-          this.config.exchange,
-          routingKey,
-        );
-      }
-
-      if (
-        !this.isRegistrationActive(registration, wrapper) ||
-        registration.channelGeneration !== channelGeneration
-      ) {
-        await this.abortStaleChannelSetup(channel);
-        return;
-      }
-
-      await channel.prefetch(registration.prefetch);
-
-      if (
-        !this.isRegistrationActive(registration, wrapper) ||
-        registration.channelGeneration !== channelGeneration
-      ) {
+      if (!topologyReady) {
         await this.abortStaleChannelSetup(channel);
         return;
       }
 
       channel.once('close', () => {
+        const wasOwned =
+          registration.establishingChannel === channel ||
+          registration.activeChannel === channel;
         if (registration.establishingChannel === channel) {
           registration.establishingChannel = null;
         }
         if (registration.activeChannel === channel) {
           registration.activeChannel = null;
           registration.consumerTag = null;
+        }
+        if (
+          wasOwned &&
+          !this.isDraining &&
+          !this.isShuttingDown &&
+          !registration.cancelled &&
+          !registration.expired &&
+          this.consumers.get(registration.queue) === registration
+        ) {
+          if (registration.state === 'active') {
+            registration.state = 'recovering';
+          }
+          logSafeDiagnostic(
+            this.logger,
+            'warn',
+            'Consumer channel closed unexpectedly; scheduling recovery',
+            { config: this.config },
+          );
+          if (this.connectionManager?.isConnected()) {
+            this.scheduleConsumerRecovery(registration);
+          } else if (registration.wrapperRetired) {
+            registration.recoveryPending = true;
+          }
         }
       });
 
@@ -1044,12 +1623,21 @@ export class RabbitMqConnectionManager
             registration.consumerTag = null;
             if (wasEstablishing) {
               cancelledDuringEstablishment = true;
-              this.logger.warn(
-                `Consumer for queue "${registration.queue}" was cancelled by the broker during establishment`,
+              logSafeDiagnostic(
+                this.logger,
+                'warn',
+                'Consumer was cancelled by the broker during establishment',
+                { config: this.config },
               );
             } else {
-              this.logger.warn(
-                `Consumer for queue "${registration.queue}" was cancelled by the broker; scheduling recovery`,
+              if (registration.state === 'active') {
+                registration.state = 'recovering';
+              }
+              logSafeDiagnostic(
+                this.logger,
+                'warn',
+                'Consumer was cancelled by the broker; scheduling recovery',
+                { config: this.config },
               );
               this.scheduleConsumerRecovery(registration);
             }
@@ -1057,30 +1645,44 @@ export class RabbitMqConnectionManager
           }
 
           if (!isOwnedChannel()) {
-            this.logger.warn(
-              `Rejecting delivery with requeue=true for inactive or superseded consumer on queue "${registration.queue}"`,
+            logSafeDiagnostic(
+              this.logger,
+              'warn',
+              'Rejecting delivery with requeue=true for inactive or superseded consumer',
+              { config: this.config },
             );
             try {
               channel.nack(msg, false, true);
             } catch (err: unknown) {
-              this.logger.warn(
-                `Failed to NACK obsolete delivery for queue "${registration.queue}": ${this.formatError(err)}`,
+              logSafeDiagnostic(
+                this.logger,
+                'warn',
+                'Failed to NACK obsolete delivery',
+                { config: this.config, err },
               );
             }
             return;
           }
 
-          const task = registration
-            .onMessage(channel, msg)
+          const task = this.admittedHandlerContext
+            .run(true, () => registration.onMessage(channel, msg))
             .catch((err: unknown) => {
-              this.logger.error(
-                `Terminal delivery error for queue "${registration.queue}": ${this.formatError(err)}`,
+              logSafeDiagnostic(
+                this.logger,
+                'error',
+                'Terminal delivery error',
+                {
+                  config: this.config,
+                  err,
+                },
               );
             })
             .finally(() => {
               this.activeHandlerPromises.delete(task);
+              registration.activeHandlers.delete(task);
             });
           this.activeHandlerPromises.add(task);
+          registration.activeHandlers.add(task);
         },
         { noAck: MESSAGING_DEFAULTS.NO_ACK },
       );
@@ -1092,7 +1694,7 @@ export class RabbitMqConnectionManager
       if (cancelledDuringEstablishment) {
         await this.abortStaleChannelSetup(channel);
         const cancelErr = new MessagingConsumerRegistrationError(
-          `Consumer for queue "${registration.queue}" was cancelled by the broker during establishment`,
+          'Consumer was cancelled by the broker during establishment',
         );
         if (isCurrentPending() && registration.pendingSetup) {
           const pending = registration.pendingSetup;
@@ -1127,8 +1729,13 @@ export class RabbitMqConnectionManager
         registration.recoveryTimer = null;
       }
 
-      this.logger.log(
-        `Consumer registered for queue "${registration.queue}" (prefetch=${registration.prefetch}, bindings=[${registration.routingKeys.join(', ')}])`,
+      this.markRegistrationReady(registration);
+
+      logSafeDiagnostic(
+        this.logger,
+        'log',
+        `Consumer registered (prefetch=${registration.prefetch}, bindingCount=${registration.routingKeys.length})`,
+        { config: this.config },
       );
 
       if (isCurrentPending() && registration.pendingSetup) {
@@ -1140,32 +1747,70 @@ export class RabbitMqConnectionManager
       if (registration.establishingChannel === channel) {
         registration.establishingChannel = null;
       }
+
+      const terminalError = isTerminalConsumerSetupError(err);
+      const attemptsExhausted =
+        !registration.readySettled &&
+        registration.maxRegistrationAttempts !== undefined &&
+        registration.setupAttempts >= registration.maxRegistrationAttempts;
+      const endpoint = this.getBrokerEndpoint();
+      const summary = formatSafeErrorSummary(err);
+
+      if (terminalError || attemptsExhausted) {
+        const failureMessage = terminalError
+          ? `Terminal consumer setup failure (${endpoint}): ${summary}`
+          : `Consumer setup exhausted after ${registration.setupAttempts} attempt(s) (${endpoint}): ${summary}`;
+        const regErr = new MessagingConsumerRegistrationError(failureMessage);
+
+        logSafeDiagnostic(this.logger, 'error', 'Consumer setup aborted', {
+          config: this.config,
+          err,
+        });
+
+        if (isCurrentPending() && registration.pendingSetup) {
+          const pending = registration.pendingSetup;
+          registration.pendingSetup = null;
+          pending.reject(regErr);
+        }
+
+        void this.closeWrapperBounded(
+          registration.queue,
+          wrapper,
+          MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
+        );
+        this.failRegistrationTerminally(registration, regErr, 'failed');
+        throw regErr;
+      }
+
       if (isCurrentPending() && registration.pendingSetup) {
         const pending = registration.pendingSetup;
         registration.pendingSetup = null;
         pending.reject(
-          err instanceof Error
-            ? new MessagingConsumerRegistrationError(
-                `Failed to initialize consumer for queue "${registration.queue}": ${sanitizeErrorMessage(err.message)}`,
-                { cause: err },
-              )
-            : new MessagingConsumerRegistrationError(
-                `Failed to initialize consumer for queue "${registration.queue}"`,
-              ),
+          new MessagingConsumerRegistrationError(
+            `Failed to initialize consumer (${endpoint}): ${summary}`,
+          ),
         );
       } else if (
         !registration.pendingSetup &&
         this.isRegistrationActive(registration, wrapper)
       ) {
-        // Setup failed on an ordinary reconnect after initial registration had
-        // already succeeded; clear stale channel state and schedule recovery.
+        // Setup failed on a retryable attempt before initial readiness or on
+        // reconnect; clear stale channel state and schedule recovery.
         registration.activeChannel = null;
         registration.consumerTag = null;
-        this.logger.warn(
-          `Reconnect setup failed for queue "${registration.queue}": ${this.formatError(err)}`,
+        logSafeDiagnostic(
+          this.logger,
+          'warn',
+          'Consumer setup attempt failed',
+          {
+            config: this.config,
+            err,
+          },
         );
         if (this.connectionManager?.isConnected()) {
           this.scheduleConsumerRecovery(registration);
+        } else {
+          registration.recoveryPending = true;
         }
       }
       throw err;
@@ -1177,6 +1822,7 @@ export class RabbitMqConnectionManager
     delayMs = Math.min(this.config.reconnectIntervalMs, 1000),
   ): void {
     if (
+      this.isDraining ||
       this.isShuttingDown ||
       registration.cancelled ||
       registration.expired ||
@@ -1199,6 +1845,7 @@ export class RabbitMqConnectionManager
     registration: ConsumerRegistration,
   ): Promise<void> {
     if (
+      this.isDraining ||
       this.isShuttingDown ||
       registration.cancelled ||
       registration.expired ||
@@ -1232,8 +1879,11 @@ export class RabbitMqConnectionManager
     }
 
     if (this.retiringQueueWrappers.has(registration.queue)) {
-      this.logger.warn(
-        `Deferring consumer recovery for queue "${registration.queue}" because previous wrapper cleanup is still outstanding`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Deferring consumer recovery because previous wrapper cleanup is still outstanding',
+        { config: this.config },
       );
       registration.recovering = false;
       if (
@@ -1300,8 +1950,14 @@ export class RabbitMqConnectionManager
         false,
       );
     } catch (err: unknown) {
-      this.logger.warn(
-        `Consumer recovery attempt failed for queue "${registration.queue}": ${this.formatError(err)}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Consumer recovery attempt failed',
+        {
+          config: this.config,
+          err,
+        },
       );
     } finally {
       if (!registration.activeChannel) {
@@ -1321,12 +1977,13 @@ export class RabbitMqConnectionManager
   }
 
   private resumePendingConsumerRecoveries(): void {
-    if (this.isShuttingDown) {
+    if (this.isDraining || this.isShuttingDown) {
       return;
     }
 
     for (const registration of this.consumers.values()) {
       if (
+        !this.isDraining &&
         !this.isShuttingDown &&
         !registration.cancelled &&
         !registration.expired &&
@@ -1396,15 +2053,17 @@ export class RabbitMqConnectionManager
       // prefetch, and basic.consume are all covered.
       const timer = setTimeout(() => {
         if (expireOnTimeout) {
-          registration.expired = true;
-          registration.cancelled = true;
-          if (this.consumers.get(registration.queue) === registration) {
-            this.consumers.delete(registration.queue);
-          }
+          this.failRegistrationTerminally(
+            registration,
+            new MessagingTimeoutError(
+              `Timed out after ${timeoutMs}ms waiting to register consumer`,
+            ),
+            'failed',
+          );
         }
         fail(
           new MessagingTimeoutError(
-            `Timed out after ${timeoutMs}ms waiting to register consumer for queue "${registration.queue}"`,
+            `Timed out after ${timeoutMs}ms waiting to register consumer`,
           ),
         );
       }, timeoutMs);
@@ -1418,14 +2077,9 @@ export class RabbitMqConnectionManager
             return;
           }
           fail(
-            err instanceof Error
-              ? new MessagingConsumerRegistrationError(
-                  `Failed to initialize consumer for queue "${registration.queue}": ${sanitizeErrorMessage(err.message)}`,
-                  { cause: err },
-                )
-              : new MessagingConsumerRegistrationError(
-                  `Failed to initialize consumer for queue "${registration.queue}"`,
-                ),
+            new MessagingConsumerRegistrationError(
+              `Failed to initialize consumer (${this.getBrokerEndpoint()}): ${formatSafeErrorSummary(err)}`,
+            ),
           );
         });
     });
@@ -1463,8 +2117,11 @@ export class RabbitMqConnectionManager
         // Retain ownership when close rejects until confirmed cleanup or
         // relevant transport loss.
         entry.failed = true;
-        this.logger.warn(
-          `Error while closing channel wrapper for queue "${queue}": ${this.formatError(err)}`,
+        logSafeDiagnostic(
+          this.logger,
+          'warn',
+          'Error while closing channel wrapper',
+          { config: this.config, err },
         );
       });
 
@@ -1479,6 +2136,11 @@ export class RabbitMqConnectionManager
       queueSet.delete(wrapper);
       if (queueSet.size === 0) {
         this.retiringQueueWrappers.delete(queue);
+        for (const [dlqName, ownerQueue] of this.retiringDlqs) {
+          if (ownerQueue === queue) {
+            this.retiringDlqs.delete(dlqName);
+          }
+        }
       }
     }
   }
@@ -1486,6 +2148,7 @@ export class RabbitMqConnectionManager
   private releaseAllRetiringWrappers(): void {
     this.retiringWrappersByWrapper.clear();
     this.retiringQueueWrappers.clear();
+    this.retiringDlqs.clear();
   }
 
   private async closeWrapperBounded(
@@ -1498,8 +2161,11 @@ export class RabbitMqConnectionManager
     try {
       await this.runWithTimeout(entry.closePromise, timeoutMs);
     } catch (err: unknown) {
-      this.logger.warn(
-        `Timed out while closing channel wrapper for queue "${queue}" (retaining cleanup ownership until transport release): ${this.formatError(err)}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Timed out while closing channel wrapper (retaining cleanup ownership until transport release)',
+        { config: this.config, err },
       );
     }
   }
@@ -1562,6 +2228,12 @@ export class RabbitMqConnectionManager
   }
 
   private stopPendingRegistrationsAndRecoveries(): void {
+    this.publisherRecoveryPending = false;
+    if (this.publisherRecoveryTimer) {
+      clearTimeout(this.publisherRecoveryTimer);
+      this.publisherRecoveryTimer = null;
+    }
+
     for (const entry of this.consumers.values()) {
       entry.cancelled = true;
       entry.recoveryPending = false;
@@ -1578,7 +2250,159 @@ export class RabbitMqConnectionManager
           ),
         );
       }
+      if (!entry.readySettled) {
+        if (entry.state !== 'failed') {
+          entry.state = 'cancelled';
+        }
+        entry.readySettled = true;
+        entry.rejectReady(
+          new MessagingConnectionError(
+            'Messaging infrastructure is shutting down',
+          ),
+        );
+      }
     }
+  }
+
+  private handleTerminalConnectionAuthFailure(
+    manager: AmqpConnectionManager,
+    err: unknown,
+  ): void {
+    const endpoint = this.getBrokerEndpoint();
+    const summary = formatSafeErrorSummary(err);
+    const authError = new MessagingConnectionError(
+      `RabbitMQ authentication failed (${endpoint}): ${summary}`,
+    );
+
+    if (!this.terminalAuthError) {
+      logSafeDiagnostic(
+        this.logger,
+        'error',
+        'Terminal RabbitMQ authentication failure; aborting reconnect retries and pending registrations',
+        { config: this.config, err },
+      );
+    }
+
+    this.terminalAuthError = authError;
+    this.publisherRecoveryPending = false;
+    if (this.publisherRecoveryTimer) {
+      clearTimeout(this.publisherRecoveryTimer);
+      this.publisherRecoveryTimer = null;
+    }
+
+    for (const entry of Array.from(this.consumers.values())) {
+      const regErr = new MessagingConsumerRegistrationError(
+        `Consumer setup aborted due to broker authentication failure (${endpoint}): ${summary}`,
+      );
+      const pending = entry.pendingSetup;
+      entry.pendingSetup = null;
+      const closePromise = this.closeWrapperBounded(
+        entry.queue,
+        entry.wrapper,
+        MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
+      );
+      this.failRegistrationTerminally(entry, regErr, 'failed');
+      pending?.reject(regErr);
+      void closePromise;
+    }
+
+    this.rejectAllPendingRetryWaits(authError);
+    this.rejectAllInFlightPublishes(authError);
+
+    queueMicrotask(() => {
+      this.cancelManagerRetryTimer(manager);
+      void manager.close().catch(() => undefined);
+    });
+  }
+
+  private markRegistrationReady(registration: ConsumerRegistration): void {
+    registration.state = 'active';
+    if (!registration.readySettled) {
+      registration.readySettled = true;
+      registration.resolveReady();
+    }
+  }
+
+  private failRegistrationTerminally(
+    registration: ConsumerRegistration,
+    error: Error,
+    terminalState: 'cancelled' | 'failed',
+  ): void {
+    registration.cancelled = true;
+    registration.expired = true;
+    registration.recoveryPending = false;
+    registration.recovering = false;
+    if (registration.state !== 'failed') {
+      registration.state = terminalState;
+    }
+    if (registration.recoveryTimer) {
+      clearTimeout(registration.recoveryTimer);
+      registration.recoveryTimer = null;
+    }
+    if (registration.pendingSetup) {
+      registration.pendingSetup = null;
+    }
+    this.releaseConsumerReservation(registration);
+    if (!registration.readySettled) {
+      registration.readySettled = true;
+      registration.rejectReady(error);
+    }
+  }
+
+  private releaseConsumerReservation(registration: ConsumerRegistration): void {
+    if (this.consumers.get(registration.queue) === registration) {
+      this.consumers.delete(registration.queue);
+    }
+    if (registration.dlqQueue) {
+      if (this.ownedDlqs.get(registration.dlqQueue) === registration.queue) {
+        this.ownedDlqs.delete(registration.dlqQueue);
+      }
+      if (this.retiringQueueWrappers.has(registration.queue)) {
+        this.retiringDlqs.set(registration.dlqQueue, registration.queue);
+      } else if (
+        this.retiringDlqs.get(registration.dlqQueue) === registration.queue
+      ) {
+        this.retiringDlqs.delete(registration.dlqQueue);
+      }
+    }
+  }
+
+  private countUnsettledInFlightPublishes(): number {
+    let count = 0;
+    for (const pending of this.inFlightPublishes.values()) {
+      if (!pending.callerSettled) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private waitForInFlightPublishes(): Promise<void> {
+    const unsettledCount = this.countUnsettledInFlightPublishes();
+    if (unsettledCount === 0) {
+      return Promise.resolve();
+    }
+
+    this.logger.log(
+      `Waiting for ${unsettledCount} in-flight publish confirm(s) to settle...`,
+    );
+
+    return new Promise<void>((resolve) => {
+      this.inFlightDrainWaiters.add(resolve);
+    });
+  }
+
+  private notifyInFlightPublishesIfEmpty(): void {
+    if (
+      this.countUnsettledInFlightPublishes() > 0 ||
+      this.inFlightDrainWaiters.size === 0
+    ) {
+      return;
+    }
+    for (const resolve of this.inFlightDrainWaiters) {
+      resolve();
+    }
+    this.inFlightDrainWaiters.clear();
   }
 
   private async runShutdownPhase(
@@ -1596,8 +2420,11 @@ export class RabbitMqConnectionManager
     let failed = false;
     const opPromise = operation().catch((err: unknown) => {
       failed = true;
-      this.logger.warn(
-        `Error during shutdown phase "${phaseName}": ${this.formatError(err)}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        `Error during shutdown phase "${phaseName}"`,
+        { config: this.config, err },
       );
     });
 
@@ -1691,8 +2518,11 @@ export class RabbitMqConnectionManager
         typedInternal.stream.destroy();
       }
     } catch (err: unknown) {
-      this.logger.warn(
-        `Failed to force-destroy underlying AMQP socket: ${this.formatError(err)}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Failed to force-destroy underlying AMQP socket',
+        { config: this.config, err },
       );
     }
   }
@@ -1712,8 +2542,11 @@ export class RabbitMqConnectionManager
             .cancel(tag)
             .then(() => undefined)
             .catch((err: unknown) => {
-              this.logger.warn(
-                `Failed to cancel consumer for queue "${entry.queue}": ${this.formatError(err)}`,
+              logSafeDiagnostic(
+                this.logger,
+                'warn',
+                'Failed to cancel consumer',
+                { config: this.config, err },
               );
             }),
         );
@@ -1745,10 +2578,9 @@ export class RabbitMqConnectionManager
     this.consumers.clear();
   }
 
-  private formatError(err: unknown): string {
-    if (err instanceof Error) {
-      return sanitizeErrorMessage(err.message);
-    }
-    return sanitizeErrorMessage(String(err));
+  private getBrokerEndpoint(): string {
+    return formatConfiguredEndpoint(
+      this.config.sanitizedUrl ?? this.config.url,
+    );
   }
 }

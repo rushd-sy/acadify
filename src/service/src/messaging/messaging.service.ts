@@ -4,7 +4,9 @@ import {
   MessagingConfigurationError,
   MessagingConnectionError,
   MessagingPublishError,
+  MessagingPublishOutcomeUnknownError,
   MessagingSerializationError,
+  MessagingTimeoutError,
   MessagingUnroutableError,
   MessagingValidationError,
 } from './errors/messaging.errors';
@@ -17,14 +19,16 @@ import type {
   MessagingEvent,
   PublishOptions,
 } from './interfaces/messaging.interfaces';
+import { assertAmqpShortString, assertIntegerRange } from './messaging.config';
 import {
-  assertAmqpShortString,
-  assertIntegerRange,
-  sanitizeErrorMessage,
-} from './messaging.config';
+  formatSafeErrorSummary,
+  isReservedDlqQueueName,
+  logSafeDiagnostic,
+} from './messaging.diagnostics';
 import {
   MESSAGING_CONFIG_TOKEN,
   MESSAGING_DEFAULTS,
+  MESSAGING_HEADERS,
   MESSAGING_LIMITS,
 } from './messaging.constants';
 import { RabbitMqConnectionManager } from './rabbitmq-connection.manager';
@@ -41,6 +45,10 @@ export class MessagingService {
 
   isConnected(): boolean {
     return this.connectionManager.isConnected();
+  }
+
+  beginShutdownDrain(): Promise<void> {
+    return this.connectionManager.beginDrain();
   }
 
   async publish<TPayload = unknown>(
@@ -98,16 +106,24 @@ export class MessagingService {
     const { buffer: payloadBuffer, envelope } =
       this.serializeAndValidateEvent(event);
 
-    if (this.connectionManager.isShutdownInProgress()) {
+    if (this.connectionManager.isPublishBlockedForCaller()) {
       throw new MessagingConnectionError(
         'Cannot publish event: RabbitMQ messaging is shutting down',
       );
     }
 
     let lastError: unknown;
+    let sawAmbiguousOutcome = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      if (this.connectionManager.isShutdownInProgress()) {
+      if (this.connectionManager.isPublishBlockedForCaller()) {
+        if (sawAmbiguousOutcome) {
+          throw new MessagingPublishOutcomeUnknownError(
+            `Publish outcome is ambiguous because shutdown interrupted retries after ${attempt - 1} attempt(s): ${formatSafeErrorSummary(lastError)}`,
+            attempt - 1,
+            envelope.eventId,
+          );
+        }
         throw new MessagingConnectionError(
           'Cannot publish event: RabbitMQ messaging is shutting down',
         );
@@ -125,8 +141,11 @@ export class MessagingService {
           headers,
         });
 
-        this.logger.debug(
-          `Published event (eventId="${envelope.eventId}", eventType="${envelope.eventType}", routingKey="${normalizedRoutingKey}", attempt=${attempt})`,
+        logSafeDiagnostic(
+          this.logger,
+          'debug',
+          `Published event (attempt=${attempt})`,
+          { config: this.config },
         );
         return;
       } catch (err: unknown) {
@@ -134,9 +153,19 @@ export class MessagingService {
 
         // Unroutable, configuration, validation, and serialization errors are non-transient.
         if (err instanceof MessagingUnroutableError) {
-          this.logger.error(
-            `Unroutable event (eventId="${envelope.eventId}", eventType="${envelope.eventType}", routingKey="${normalizedRoutingKey}", replyCode=${err.replyCode})`,
+          logSafeDiagnostic(
+            this.logger,
+            'error',
+            'Unroutable event rejected by broker',
+            { config: this.config, err },
           );
+          if (sawAmbiguousOutcome) {
+            throw new MessagingPublishOutcomeUnknownError(
+              `Publish outcome is ambiguous after ${attempt} attempt(s): ${formatSafeErrorSummary(err)}`,
+              attempt,
+              envelope.eventId,
+            );
+          }
           throw err;
         }
 
@@ -145,53 +174,101 @@ export class MessagingService {
           err instanceof MessagingValidationError ||
           err instanceof MessagingSerializationError
         ) {
+          if (sawAmbiguousOutcome) {
+            throw new MessagingPublishOutcomeUnknownError(
+              `Publish outcome is ambiguous after ${attempt} attempt(s): ${formatSafeErrorSummary(err)}`,
+              attempt,
+              envelope.eventId,
+            );
+          }
           throw err;
         }
 
-        if (this.connectionManager.isShutdownInProgress()) {
-          const reason =
-            err instanceof Error
-              ? sanitizeErrorMessage(err.message)
-              : sanitizeErrorMessage(String(err));
-          this.logger.warn(
-            `Aborting publish retries for event "${envelope.eventId}" during shutdown: ${reason}`,
+        if (
+          err instanceof MessagingTimeoutError ||
+          this.connectionManager.isAmbiguousPublishError(err)
+        ) {
+          sawAmbiguousOutcome = true;
+        }
+
+        if (this.connectionManager.isPublishBlockedForCaller()) {
+          const summary = formatSafeErrorSummary(err);
+          logSafeDiagnostic(
+            this.logger,
+            'warn',
+            'Aborting publish retries during shutdown',
+            { config: this.config, err },
           );
-          throw err instanceof Error
+          if (sawAmbiguousOutcome) {
+            throw new MessagingPublishOutcomeUnknownError(
+              `Publish outcome is ambiguous after ${attempt} attempt(s): ${summary}`,
+              attempt,
+              envelope.eventId,
+            );
+          }
+          throw err instanceof MessagingConnectionError ||
+            err instanceof MessagingTimeoutError
             ? err
             : new MessagingConnectionError(
-                'Cannot publish event: RabbitMQ messaging is shutting down',
+                `Cannot publish event: RabbitMQ messaging is shutting down (${summary})`,
               );
         }
 
-        const reason =
-          err instanceof Error
-            ? sanitizeErrorMessage(err.message)
-            : sanitizeErrorMessage(String(err));
+        if (this.connectionManager.hasTerminalAuthError()) {
+          logSafeDiagnostic(
+            this.logger,
+            'error',
+            'Aborting publish retries due to terminal broker authentication failure',
+            { config: this.config, err },
+          );
+          break;
+        }
 
         if (attempt < maxAttempts) {
-          this.logger.warn(
-            `Publish attempt ${attempt}/${maxAttempts} failed for event "${envelope.eventId}" (routingKey="${normalizedRoutingKey}"): ${reason}. Retrying in ${retryDelayMs}ms...`,
+          logSafeDiagnostic(
+            this.logger,
+            'warn',
+            `Publish attempt ${attempt}/${maxAttempts} failed; retrying in ${retryDelayMs}ms`,
+            { config: this.config, err },
           );
           if (retryDelayMs > 0) {
-            await this.connectionManager.waitForRetryDelay(retryDelayMs);
+            try {
+              await this.connectionManager.waitForRetryDelay(retryDelayMs);
+            } catch (waitErr: unknown) {
+              if (sawAmbiguousOutcome) {
+                throw new MessagingPublishOutcomeUnknownError(
+                  `Publish outcome is ambiguous after ${attempt} attempt(s): ${formatSafeErrorSummary(waitErr)}`,
+                  attempt,
+                  envelope.eventId,
+                );
+              }
+              throw waitErr;
+            }
           }
         } else {
-          this.logger.error(
-            `Failed to publish event "${envelope.eventId}" (eventType="${envelope.eventType}", routingKey="${normalizedRoutingKey}") after ${maxAttempts} attempt(s): ${reason}`,
+          logSafeDiagnostic(
+            this.logger,
+            'error',
+            `Failed to publish event after ${maxAttempts} attempt(s)`,
+            { config: this.config, err },
           );
         }
       }
     }
 
-    const lastMessage =
-      lastError instanceof Error
-        ? sanitizeErrorMessage(lastError.message)
-        : sanitizeErrorMessage(String(lastError));
+    const lastSummary = formatSafeErrorSummary(lastError);
+
+    if (sawAmbiguousOutcome) {
+      throw new MessagingPublishOutcomeUnknownError(
+        `Publish outcome is ambiguous after ${maxAttempts} attempt(s): ${lastSummary}`,
+        maxAttempts,
+        envelope.eventId,
+      );
+    }
 
     throw new MessagingPublishError(
-      `Failed to publish event "${envelope.eventId}" to routing key "${normalizedRoutingKey}" after ${maxAttempts} attempt(s): ${lastMessage}`,
+      `Failed to publish event after ${maxAttempts} attempt(s): ${lastSummary}`,
       maxAttempts,
-      lastError,
     );
   }
 
@@ -208,6 +285,11 @@ export class MessagingService {
       'queue',
       MessagingValidationError,
     );
+    if (isReservedDlqQueueName(queue)) {
+      throw new MessagingValidationError(
+        `Cannot register consumer on reserved dead-letter queue suffix "${MESSAGING_DEFAULTS.DLQ_SUFFIX}"`,
+      );
+    }
     const routingKeys = this.validateRoutingKeys(options.routingKeys);
     const prefetch = assertIntegerRange(
       options.prefetch ?? this.config.defaultPrefetch,
@@ -228,11 +310,63 @@ export class MessagingService {
       MESSAGING_DEFAULTS.DURABLE_QUEUE,
       'durable',
     );
+    const queueType = options.queueType ?? (durable ? 'quorum' : 'classic');
+    if (queueType !== 'quorum' && queueType !== 'classic') {
+      throw new MessagingValidationError(
+        'queueType must be "quorum" or "classic" when provided',
+      );
+    }
+    if (queueType === 'quorum' && !durable) {
+      throw new MessagingValidationError('Quorum queues require durable=true');
+    }
+
+    const deadLetter = this.validateBooleanOption(
+      options.deadLetter,
+      durable && queueType === 'quorum',
+      'deadLetter',
+    );
+    if (deadLetter) {
+      assertAmqpShortString(
+        `${queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`,
+        'dead-letter queue name',
+        MessagingValidationError,
+      );
+    }
+
+    const deliveryLimit =
+      options.deliveryLimit !== undefined
+        ? assertIntegerRange(
+            options.deliveryLimit,
+            'deliveryLimit',
+            MESSAGING_LIMITS.DELIVERY_LIMIT_MIN,
+            MESSAGING_LIMITS.DELIVERY_LIMIT_MAX,
+            MessagingValidationError,
+          )
+        : queueType === 'quorum' && deadLetter
+          ? MESSAGING_DEFAULTS.QUORUM_DELIVERY_LIMIT
+          : undefined;
+
     const requeueOnError = this.validateBooleanOption(
       options.requeueOnError,
       false,
       'requeueOnError',
     );
+    const registrationMode = options.registrationMode ?? 'bounded';
+    if (registrationMode !== 'bounded' && registrationMode !== 'background') {
+      throw new MessagingValidationError(
+        'registrationMode must be "bounded" or "background" when provided',
+      );
+    }
+    const maxRegistrationAttempts =
+      options.maxRegistrationAttempts !== undefined
+        ? assertIntegerRange(
+            options.maxRegistrationAttempts,
+            'maxRegistrationAttempts',
+            MESSAGING_LIMITS.REGISTRATION_ATTEMPTS_MIN,
+            MESSAGING_LIMITS.REGISTRATION_ATTEMPTS_MAX,
+            MessagingValidationError,
+          )
+        : undefined;
 
     if (
       options.validatePayload !== undefined &&
@@ -252,13 +386,20 @@ export class MessagingService {
       routingKeys,
       prefetch,
       durable,
+      queueType,
+      deadLetter,
+      deliveryLimit,
       registrationTimeoutMs,
+      registrationMode,
+      maxRegistrationAttempts,
       onMessage: async (channel, message) => {
         await this.processMessage(
           channel,
           message,
           queue,
+          queueType,
           requeueOnError,
+          deliveryLimit,
           options.validatePayload,
           handler,
         );
@@ -270,18 +411,25 @@ export class MessagingService {
     channel: amqplib.Channel,
     message: amqplib.ConsumeMessage,
     queue: string,
+    queueType: 'quorum' | 'classic',
     requeueOnError: boolean,
+    deliveryLimit: number | undefined,
     validatePayload: ((payload: unknown) => boolean) | undefined,
     handler: MessageHandler<TPayload>,
   ): Promise<void> {
     let settled = false;
-    const settleOnce = (action: 'ack' | 'nack', requeue: boolean): void => {
+    const settleOnce = (
+      action: 'ack' | 'nack' | 'reject',
+      requeue: boolean,
+    ): void => {
       if (settled) {
         return;
       }
       settled = true;
       if (action === 'ack') {
         this.safeAck(channel, message, queue);
+      } else if (action === 'reject') {
+        this.safeRejectRequeue(channel, message, requeue, queue);
       } else {
         this.safeNack(channel, message, requeue, queue);
       }
@@ -295,8 +443,11 @@ export class MessagingService {
       );
 
       if (!event) {
-        this.logger.warn(
-          `Rejecting malformed message without requeue (queue="${queue}", routingKey="${message.fields.routingKey}", messageId="${String(message.properties.messageId ?? 'unknown')}")`,
+        logSafeDiagnostic(
+          this.logger,
+          'warn',
+          'Rejecting malformed message without requeue',
+          { config: this.config },
         );
         settleOnce('nack', false);
         return;
@@ -322,27 +473,37 @@ export class MessagingService {
         await handler(event, context);
         settleOnce('ack', false);
       } catch (err: unknown) {
-        // Prevent infinite requeue loops: never requeue redelivered messages.
-        // When no DLX/DLQ is configured, nack(requeue=false) discards the message.
-        const shouldRequeue = requeueOnError && !message.fields.redelivered;
-        const reason =
-          err instanceof Error
-            ? sanitizeErrorMessage(err.message)
-            : sanitizeErrorMessage(String(err));
-
-        this.logger.error(
-          `Handler failed for event "${event.eventId}" (eventType="${event.eventType}", queue="${queue}", routingKey="${context.routingKey}", redelivered=${context.redelivered}, requeue=${shouldRequeue}): ${reason}`,
+        const rawDeliveryCount: unknown =
+          message.properties.headers?.[MESSAGING_HEADERS.DELIVERY_COUNT];
+        const shouldRequeue = this.shouldRequeueOnHandlerError(
+          requeueOnError,
+          message.fields.redelivered,
+          rawDeliveryCount,
+          deliveryLimit,
         );
 
-        settleOnce('nack', shouldRequeue);
+        logSafeDiagnostic(
+          this.logger,
+          'error',
+          `Consumer handler failed (redelivered=${context.redelivered}, requeue=${shouldRequeue})`,
+          { config: this.config, err },
+        );
+
+        // On RabbitMQ 4.4.2 quorum queues, basic.reject(requeue=true) increments
+        // x-delivery-count and enforces x-delivery-limit, whereas basic.nack(requeue=true)
+        // only increments x-acquired-count.
+        const useQuorumReject =
+          shouldRequeue &&
+          queueType === 'quorum' &&
+          typeof (channel as { reject?: unknown }).reject === 'function';
+        settleOnce(useQuorumReject ? 'reject' : 'nack', shouldRequeue);
       }
     } catch (err: unknown) {
-      const reason =
-        err instanceof Error
-          ? sanitizeErrorMessage(err.message)
-          : sanitizeErrorMessage(String(err));
-      this.logger.error(
-        `Unexpected delivery processing error on queue "${queue}" (routingKey="${message.fields.routingKey}", messageId="${String(message.properties.messageId ?? 'unknown')}"): ${reason}`,
+      logSafeDiagnostic(
+        this.logger,
+        'error',
+        'Unexpected delivery processing error',
+        { config: this.config, err },
       );
       settleOnce('nack', false);
     }
@@ -372,12 +533,11 @@ export class MessagingService {
           return null;
         }
       } catch (err: unknown) {
-        const reason =
-          err instanceof Error
-            ? sanitizeErrorMessage(err.message)
-            : sanitizeErrorMessage(String(err));
-        this.logger.warn(
-          `Payload validator threw an exception for event "${envelope.eventId}" (queue="${queue}", routingKey="${message.fields.routingKey}"): ${reason}`,
+        logSafeDiagnostic(
+          this.logger,
+          'warn',
+          'Payload validator threw an exception',
+          { config: this.config, err },
         );
         return null;
       }
@@ -426,15 +586,16 @@ export class MessagingService {
   private safeAck(
     channel: amqplib.Channel,
     message: amqplib.ConsumeMessage,
-    queue: string,
+    _queue: string,
   ): void {
     try {
       channel.ack(message);
     } catch (err: unknown) {
-      const reason =
-        err instanceof Error ? sanitizeErrorMessage(err.message) : String(err);
-      this.logger.warn(
-        `Failed to ACK message on queue "${queue}" (channel may have closed; broker will redeliver): ${reason}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Failed to ACK message (channel may have closed; broker will redeliver)',
+        { config: this.config, err },
       );
     }
   }
@@ -443,15 +604,34 @@ export class MessagingService {
     channel: amqplib.Channel,
     message: amqplib.ConsumeMessage,
     requeue: boolean,
-    queue: string,
+    _queue: string,
   ): void {
     try {
       channel.nack(message, false, requeue);
     } catch (err: unknown) {
-      const reason =
-        err instanceof Error ? sanitizeErrorMessage(err.message) : String(err);
-      this.logger.warn(
-        `Failed to NACK message on queue "${queue}" (channel may have closed): ${reason}`,
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Failed to NACK message (channel may have closed)',
+        { config: this.config, err },
+      );
+    }
+  }
+
+  private safeRejectRequeue(
+    channel: amqplib.Channel,
+    message: amqplib.ConsumeMessage,
+    requeue: boolean,
+    _queue: string,
+  ): void {
+    try {
+      channel.reject(message, requeue);
+    } catch (err: unknown) {
+      logSafeDiagnostic(
+        this.logger,
+        'warn',
+        'Failed to reject message (channel may have closed)',
+        { config: this.config, err },
       );
     }
   }
@@ -467,11 +647,8 @@ export class MessagingService {
     try {
       serialized = JSON.stringify(event);
     } catch (err: unknown) {
-      const reason =
-        err instanceof Error ? sanitizeErrorMessage(err.message) : String(err);
       throw new MessagingSerializationError(
-        `Failed to serialize event envelope: ${reason}`,
-        { cause: err },
+        `Failed to serialize event envelope: ${formatSafeErrorSummary(err)}`,
       );
     }
 
@@ -485,11 +662,8 @@ export class MessagingService {
     try {
       parsedSerialized = JSON.parse(serialized) as unknown;
     } catch (err: unknown) {
-      const reason =
-        err instanceof Error ? sanitizeErrorMessage(err.message) : String(err);
       throw new MessagingSerializationError(
-        `Serialized event envelope is not valid JSON: ${reason}`,
-        { cause: err },
+        `Serialized event envelope is not valid JSON: ${formatSafeErrorSummary(err)}`,
       );
     }
 
@@ -546,9 +720,7 @@ export class MessagingService {
       return defaultValue;
     }
     if (typeof value !== 'boolean') {
-      throw new MessagingValidationError(
-        `${fieldName} must be a boolean (received ${typeof value})`,
-      );
+      throw new MessagingValidationError(`${fieldName} must be a boolean`);
     }
     return value;
   }
@@ -576,13 +748,36 @@ export class MessagingService {
         (typeof val !== 'number' || !Number.isFinite(val))
       ) {
         throw new MessagingValidationError(
-          `headers["${normalizedKey}"] must be a string, boolean, or finite number`,
+          'headers values must be a string, boolean, or finite number',
         );
       }
       validated[normalizedKey] = val;
     }
 
     return validated;
+  }
+
+  private shouldRequeueOnHandlerError(
+    requeueOnError: boolean,
+    redelivered: boolean,
+    rawDeliveryCount: unknown,
+    deliveryLimit?: number,
+  ): boolean {
+    if (!requeueOnError) {
+      return false;
+    }
+
+    if (
+      typeof rawDeliveryCount === 'number' &&
+      Number.isInteger(rawDeliveryCount) &&
+      rawDeliveryCount >= 0
+    ) {
+      return deliveryLimit !== undefined
+        ? rawDeliveryCount < deliveryLimit
+        : !redelivered;
+    }
+
+    return !redelivered;
   }
 
   private isRecord(value: unknown): value is Record<string, unknown> {

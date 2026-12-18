@@ -1,6 +1,6 @@
 services:
   rabbitmq:
-    image: rabbitmq:4-management-alpine
+    image: rabbitmq:4.4.2-management-alpine
     container_name: acadify-rabbitmq
     hostname: acadify-rabbitmq
     restart: unless-stopped

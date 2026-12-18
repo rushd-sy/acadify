@@ -1,28 +1,11 @@
 import { MessagingConfigurationError } from './errors/messaging.errors';
 import type { MessagingConfig } from './interfaces/messaging.interfaces';
 import { MESSAGING_DEFAULTS, MESSAGING_LIMITS } from './messaging.constants';
+import { sanitizeAmqpUrl, sanitizeErrorMessage } from './messaging.diagnostics';
+
+export { sanitizeAmqpUrl, sanitizeErrorMessage };
 
 export type MessagingErrorConstructor = new (message: string) => Error;
-
-export function sanitizeAmqpUrl(rawUrl: string): string {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.username || parsed.password) {
-      parsed.username = '***';
-      parsed.password = '***';
-    }
-    return parsed.toString();
-  } catch {
-    return sanitizeErrorMessage(rawUrl);
-  }
-}
-
-export function sanitizeErrorMessage(message: string): string {
-  return message.replace(
-    /(amqps?:\/\/)[^\s/@:]+(?::[^\s/@]*)?@/gi,
-    '$1***:***@',
-  );
-}
 
 export function assertIntegerRange(
   value: unknown,
@@ -38,7 +21,7 @@ export function assertIntegerRange(
     value > maxValue
   ) {
     throw new ErrorClass(
-      `${label} must be a safe integer between ${minValue} and ${maxValue} (received ${String(value)})`,
+      `${label} must be a safe integer between ${minValue} and ${maxValue}`,
     );
   }
 
@@ -60,7 +43,7 @@ export function assertAmqpShortString(
   const byteLength = Buffer.byteLength(normalized, 'utf8');
   if (byteLength > MESSAGING_LIMITS.AMQP_SHORTSTR_MAX_BYTES) {
     throw new ErrorClass(
-      `${label} exceeds AMQP short-string limit of ${MESSAGING_LIMITS.AMQP_SHORTSTR_MAX_BYTES} UTF-8 bytes (received ${byteLength} bytes)`,
+      `${label} exceeds AMQP short-string limit of ${MESSAGING_LIMITS.AMQP_SHORTSTR_MAX_BYTES} UTF-8 bytes`,
     );
   }
 
@@ -82,7 +65,7 @@ function parseIntegerEnv(
   const trimmed = raw.trim();
   if (!/^-?\d+$/.test(trimmed)) {
     throw new MessagingConfigurationError(
-      `Environment variable ${name} must be a safe integer between ${minValue} and ${maxValue} (received "${trimmed}")`,
+      `Environment variable ${name} must be a safe integer between ${minValue} and ${maxValue}`,
     );
   }
 
@@ -137,7 +120,7 @@ function parseRabbitMqUrl(env: NodeJS.ProcessEnv): {
 
   if (parsed.protocol !== 'amqp:' && parsed.protocol !== 'amqps:') {
     throw new MessagingConfigurationError(
-      `Environment variable RABBITMQ_URL must use amqp:// or amqps:// protocol (received "${parsed.protocol}")`,
+      'Environment variable RABBITMQ_URL must use amqp:// or amqps:// protocol',
     );
   }
 
@@ -199,6 +182,12 @@ export function loadMessagingConfig(
     ),
     heartbeatIntervalSeconds: MESSAGING_DEFAULTS.HEARTBEAT_INTERVAL_SECONDS,
     maxInFlightPublishes: MESSAGING_DEFAULTS.MAX_IN_FLIGHT_PUBLISHES,
-    shutdownGracePeriodMs: MESSAGING_DEFAULTS.SHUTDOWN_GRACE_PERIOD_MS,
+    shutdownGracePeriodMs: parseIntegerEnv(
+      env,
+      'RABBITMQ_SHUTDOWN_GRACE_PERIOD_MS',
+      MESSAGING_DEFAULTS.SHUTDOWN_GRACE_PERIOD_MS,
+      MESSAGING_LIMITS.SHUTDOWN_GRACE_PERIOD_MIN_MS,
+      MESSAGING_LIMITS.MAX_NODE_TIMER_MS,
+    ),
   };
 }
