@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -92,7 +93,7 @@ model Section {
 
   createdAt  DateTime  @default(now())
   createdBy  Int
-  updatedAt  DateTime? @updatedAt
+  updatedAt DateTime? @updatedAt
   updatedBy  Int?
   archivedAt DateTime?
 }

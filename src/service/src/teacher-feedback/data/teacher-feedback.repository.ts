@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TeacherFeedbackDomain } from '../domain/teacher-feedback.domain';
-import { TeacherFeedbackMapper } from '../mappers/teacher-feedback.mapper';
+import {
+  TeacherFeedbackMapper,
+  teacherFeedbackInclude,
+} from '../mappers/teacher-feedback.mapper';
 
 @Injectable()
 export class TeacherFeedbackRepository {
@@ -22,34 +25,50 @@ export class TeacherFeedbackRepository {
           archivedAt: null,
         },
       },
-      include: {
-        student: {
-          select: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-              },
-            },
-          },
-        },
-        generatedByUser: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-          },
-        },
-        curriculum: {
-          select: { id: true, name: true },
-        },
-      },
+      include: teacherFeedbackInclude,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     return feedbackEntries.map((entry) => this.mapper.toDomain(entry));
+  }
+
+  async isStudentActive(studentId: number): Promise<boolean> {
+    const student = await this.prisma.student.findFirst({
+      where: {
+        userId: studentId,
+        archivedAt: null,
+        user: {
+          archivedAt: null,
+        },
+      },
+      select: {
+        userId: true,
+      },
+    });
+
+    return student !== null;
+  }
+
+  async create(input: {
+    studentId: number;
+    generatedBy: number;
+    curriculumId?: number;
+    summary: string;
+    createdBy: number;
+  }): Promise<TeacherFeedbackDomain> {
+    const feedback = await this.prisma.feedback.create({
+      data: {
+        studentId: input.studentId,
+        generatedBy: input.generatedBy,
+        ...(input.curriculumId !== undefined
+          ? { curriculumId: input.curriculumId }
+          : {}),
+        summary: input.summary,
+        createdBy: input.createdBy,
+      },
+      include: teacherFeedbackInclude,
+    });
+
+    return this.mapper.toDomain(feedback);
   }
 }
