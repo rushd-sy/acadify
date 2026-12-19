@@ -7,6 +7,7 @@
 | Priority    | **P0** · rank #1 of 33   |
 | Depends on  | none                     |
 | Ships alone | Yes                      |
+| Assignee    | Mohammed Arrata          |
 
 ## Brief
 
