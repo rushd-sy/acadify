@@ -213,7 +213,16 @@
       "noAvailableStudents": "There are no available students to add.",
       "teacherHasAllCurriculums": "This teacher is already assigned to all available curriculums.",
       "selectStudentDescription": "Select a student to add to this section.",
-      "selectTeacherDescription": "Select a teacher and the curriculum they will teach in this section."
+      "selectTeacherDescription": "Select a teacher and the curriculum they will teach in this section.",
+      "addFeedback": "Add Feedback",
+      "addFeedbackDescription": "Add academic feedback for a student in this section.",
+      "curriculumOptional": "Curriculum (Optional)",
+      "generalFeedbackOption": "General feedback (No curriculum)",
+      "summaryPlaceholder": "Write your feedback summary...",
+      "studentRequired": "Please select a student.",
+      "summaryRequired": "Summary is required.",
+      "failedLoadCurriculums": "Failed to load curriculums. Please try again.",
+      "failedAddFeedback": "Failed to submit feedback. Please try again."
     },
     "students": {
       "title": "Students",

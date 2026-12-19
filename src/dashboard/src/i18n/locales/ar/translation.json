@@ -213,7 +213,16 @@
       "noAvailableStudents": "لا يوجد طلاب متاحون للإضافة.",
       "teacherHasAllCurriculums": "تم إسناد جميع المناهج المتاحة إلى هذا المعلم.",
       "selectStudentDescription": "اختر طالبًا لإضافته إلى هذه الشعبة.",
-      "selectTeacherDescription": "اختر معلمًا والمنهج الذي سيدرّسه في هذه الشعبة."
+      "selectTeacherDescription": "اختر معلمًا والمنهج الذي سيدرّسه في هذه الشعبة.",
+      "addFeedback": "إضافة تقييم",
+      "addFeedbackDescription": "أضف تقييمًا أكاديميًا لطالب في هذه الشعبة.",
+      "curriculumOptional": "المنهج الدراسي (اختياري)",
+      "generalFeedbackOption": "تقييم عام (بدون منهج)",
+      "summaryPlaceholder": "اكتب ملخص التقييم...",
+      "studentRequired": "يُرجى اختيار طالب.",
+      "summaryRequired": "الملخص مطلوب.",
+      "failedLoadCurriculums": "تعذّر تحميل المناهج الدراسية. يُرجى المحاولة مرة أخرى.",
+      "failedAddFeedback": "تعذّر إرسال التقييم. يُرجى المحاولة مرة أخرى."
     },
     "students": {
       "title": "الطلاب",
