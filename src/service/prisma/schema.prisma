@@ -36,7 +36,7 @@ model Teacher {
 }
 
 model User {
-  id             Int        @id @default(autoincrement())
+  id             Int            @id @default(autoincrement())
   firstName      String
   lastName       String
   phoneNumber    String
@@ -45,6 +45,7 @@ model User {
   student        Student?
   teacher        Teacher?
   feedbacks      Feedback[]
+  notifications  Notification[]
 
   createdAt  DateTime  @default(now())
   createdBy  Int
@@ -214,4 +215,32 @@ model Feedback {
   @@index([generatedBy])
   @@index([curriculumId])
   @@index([createdAt])
+}
+
+model Notification {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  type           String
+  title          String
+  message        String
+  eventKey       String
+  metadata       Json?
+  isRead         Boolean   @default(false)
+  readAt         DateTime?
+  telegramStatus String    @default("PENDING")
+  telegramSentAt DateTime?
+  telegramError  String?
+
+  user User @relation(fields: [userId], references: [id])
+
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
+
+  @@unique([userId, eventKey])
+  @@index([userId, isRead, createdAt])
+  @@index([userId, archivedAt, createdAt])
+  @@index([telegramStatus, createdAt])
 }
