@@ -23,6 +23,19 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      rabbitmq:
+        image: rabbitmq:4.4.2-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: acadify
+          RABBITMQ_DEFAULT_PASS: acadify_test_pw
+          RABBITMQ_DEFAULT_VHOST: /
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd="rabbitmq-diagnostics -q ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
 
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/acadify_test
@@ -62,6 +75,11 @@ jobs:
 
       - name: Run service tests
         run: pnpm --filter service test
+
+      - name: Run messaging e2e tests
+        env:
+          MESSAGING_TEST_RABBITMQ_URL: amqp://acadify:acadify_test_pw@localhost:5672/%2F
+        run: pnpm --filter service test:e2e -- test/messaging.lifecycle.e2e-spec.ts test/messaging.transport.e2e-spec.ts test/messaging.rabbitmq.e2e-spec.ts
 
       - name: Build service
         run: pnpm --filter service build

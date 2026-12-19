@@ -1,6 +1,7 @@
 import type { StudentDetailsDto } from 'dtos';
 import { StudentForm } from './student-form';
 import { FormDialog } from '@/components/ui/form-dialog';
+import { useTranslation } from 'react-i18next';
 
 type StudentModalProps = {
   open: boolean;
@@ -17,10 +18,13 @@ export default function StudentModal({
   onCreateSuccess,
   onClose,
 }: StudentModalProps) {
-  const title = student ? 'Update Student' : 'Create Student';
+  const { t } = useTranslation();
+  const title = t(
+    student ? 'forms.student.updateTitle' : 'forms.student.createTitle',
+  );
   const description = student
-    ? 'Update the student details and save your changes.'
-    : 'Fill in the details below to add a new student to the system.';
+    ? t('forms.student.updateDescription')
+    : t('forms.student.createDescription');
 
   return (
     <FormDialog

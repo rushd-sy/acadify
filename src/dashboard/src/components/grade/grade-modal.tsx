@@ -1,6 +1,7 @@
 import type { GradeDto } from 'dtos';
 import { GradeForm } from './grade-form';
 import { FormDialog } from '@/components/ui/form-dialog';
+import { useTranslation } from 'react-i18next';
 
 type GradeModalProps = {
   open: boolean;
@@ -17,14 +18,17 @@ export default function GradeModal({
   onCreateSuccess,
   onClose,
 }: GradeModalProps) {
+  const { t } = useTranslation();
   if (!open) {
     return null;
   }
 
-  const title = grade ? 'Update Grade' : 'Create Grade';
+  const title = t(
+    grade ? 'forms.grade.updateTitle' : 'forms.grade.createTitle',
+  );
   const description = grade
-    ? 'Update the grade details and save your changes.'
-    : 'Fill in the details below to add a new grade to the system.';
+    ? t('forms.grade.updateDescription')
+    : t('forms.grade.createDescription');
 
   return (
     <FormDialog

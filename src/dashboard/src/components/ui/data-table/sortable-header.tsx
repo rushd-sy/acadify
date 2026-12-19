@@ -3,6 +3,7 @@ import type {
   DataTableSorting,
   DataTableSortDirection,
 } from './types';
+import { useTranslation } from 'react-i18next';
 
 type SortableHeaderProps<T> = {
   column: DataTableColumn<T>;
@@ -15,6 +16,7 @@ export function SortableHeader<T>({
   sorting,
   onPageReset,
 }: SortableHeaderProps<T>) {
+  const { t } = useTranslation();
   if (!column.sortable || !sorting) {
     return <>{column.header}</>;
   }
@@ -34,21 +36,23 @@ export function SortableHeader<T>({
     onPageReset?.();
   };
 
-  const directionLabel =
+  const directionLabel = t(
     !isActive || !sorting.direction
-      ? 'not sorted'
+      ? 'common.messages.notSorted'
       : sorting.direction === 'asc'
-        ? 'sorted ascending'
-        : 'sorted descending';
+        ? 'common.messages.sortedAscending'
+        : 'common.messages.sortedDescending',
+  );
 
   return (
     <button
       type="button"
       className="inline-flex items-center gap-1 font-semibold hover:text-gray-900"
       onClick={handleSort}
-      aria-label={`Sort by ${
-        typeof column.header === 'string' ? column.header : column.id
-      }, ${directionLabel}`}
+      aria-label={t('common.messages.sortBy', {
+        column: typeof column.header === 'string' ? column.header : column.id,
+        direction: directionLabel,
+      })}
     >
       {column.header}
 

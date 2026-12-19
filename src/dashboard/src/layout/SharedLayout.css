@@ -8,7 +8,7 @@
 .shared-layout__sidebar {
   width: 240px;
   flex-shrink: 0;
-  border-right: 1px solid #dcd2c0;
+  border-inline-end: 1px solid #dcd2c0;
   background-color: #55504a;
 }
 

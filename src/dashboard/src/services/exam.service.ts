@@ -5,6 +5,9 @@ import type {
   UpdateExamDto,
   ExamSectionDto,
   AssignSectionsDto,
+  ExamStudentMarkDto,
+  ExamStudentMarksResponseDto,
+  SaveExamSectionMarksDto,
 } from 'dtos';
 
 class ExamService {
@@ -59,6 +62,26 @@ class ExamService {
     sectionId: number,
   ): Promise<void> {
     await api.delete(`${this.baseUrl}/${examId}/sections/${sectionId}`);
+  }
+
+  async getSectionMarks(
+    examSectionId: number,
+  ): Promise<ExamStudentMarksResponseDto> {
+    const response = await api.get<ExamStudentMarksResponseDto>(
+      `/api/exam-sections/${examSectionId}/marks`,
+    );
+    return response.data;
+  }
+
+  async saveSectionMarks(
+    examSectionId: number,
+    data: SaveExamSectionMarksDto,
+  ): Promise<ExamStudentMarkDto[]> {
+    const response = await api.post<ExamStudentMarkDto[]>(
+      `/api/exam-sections/${examSectionId}/marks`,
+      data,
+    );
+    return response.data;
   }
 }
 

@@ -9,15 +9,17 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useNumericParam } from '@/hooks/use-numeric-param';
+import { useTranslation } from 'react-i18next';
 
 export default function TeacherFeedbackDetailsPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const feedbackId = useNumericParam('id');
 
   if (!feedbackId) {
     return (
       <div className="mt-20 text-center text-2xl text-red-600">
-        Invalid feedback ID.
+        {t('pages.feedback.invalidId')}
       </div>
     );
   }
@@ -27,13 +29,13 @@ export default function TeacherFeedbackDetailsPage() {
       <Card className="border-0 shadow-none">
         <CardHeader className="border-b bg-white pb-6 px-0">
           <CardTitle className="mx-auto text-2xl font-bold">
-            Teacher Feedback Details
+            {t('pages.feedback.details')}
           </CardTitle>
         </CardHeader>
 
         <CardContent className="pt-10 px-0">
           <div className="mx-auto w-full max-w-3xl text-center text-sm text-muted-foreground">
-            Details view for feedback #{feedbackId} is ready for implementation.
+            {t('pages.feedback.detailsPlaceholder', { id: feedbackId })}
           </div>
         </CardContent>
 
@@ -42,7 +44,7 @@ export default function TeacherFeedbackDetailsPage() {
             variant="secondary"
             onClick={() => navigate('/teacher-feedback')}
           >
-            Back
+            {t('common.actions.back')}
           </Button>
         </CardFooter>
       </Card>

@@ -8,21 +8,22 @@ import {
   MessageSquare,
   Users,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../providers/auth.context';
 
 const NAVBAR_ELEMENTS = [
-  { name: 'Home', path: '/home', icon: Home },
-  { name: 'Students', path: '/students', icon: Users },
-  { name: 'Teachers', path: '/teachers', icon: Users },
-  { name: 'Curriculums', path: '/curriculums', icon: BookOpen },
-  { name: 'Sections', path: '/sections', icon: Layers3 },
-  { name: 'Grades', path: '/grades', icon: BookOpen },
-  { name: 'Exams', path: '/exams', icon: FileText },
+  { name: 'navigation.home', path: '/home', icon: Home },
+  { name: 'navigation.students', path: '/students', icon: Users },
+  { name: 'navigation.teachers', path: '/teachers', icon: Users },
+  { name: 'navigation.curriculums', path: '/curriculums', icon: BookOpen },
+  { name: 'navigation.sections', path: '/sections', icon: Layers3 },
+  { name: 'navigation.grades', path: '/grades', icon: BookOpen },
+  { name: 'navigation.exams', path: '/exams', icon: FileText },
   {
-    name: 'Teacher Feedback',
+    name: 'navigation.teacherFeedback',
     path: '/teacher-feedback',
     icon: MessageSquare,
   },
@@ -31,6 +32,7 @@ const NAVBAR_ELEMENTS = [
 export default function LeftNavbar() {
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const { t } = useTranslation();
 
   const handleLogout = async () => {
     await logout();
@@ -47,7 +49,9 @@ export default function LeftNavbar() {
 
         <div className="flex flex-col">
           <span className="text-sm font-semibold text-[#F7F3EC]">Acadify</span>
-          <span className="text-xs text-[#F7F3EC]/70">Academic Management</span>
+          <span className="text-xs text-[#F7F3EC]/70">
+            {t('brand.tagline')}
+          </span>
         </div>
       </div>
 
@@ -55,7 +59,7 @@ export default function LeftNavbar() {
       <div className="flex-1 space-y-6 p-3">
         <div>
           <p className="mb-3 px-3 text-xs font-medium text-[#DCD2C0]">
-            Platform
+            {t('navigation.platform')}
           </p>
 
           <div className="space-y-1">
@@ -76,7 +80,7 @@ export default function LeftNavbar() {
                     }`}
                   >
                     <Icon className="size-4 shrink-0" />
-                    <span>{name}</span>
+                    <span>{t(name)}</span>
                   </Button>
                 )}
               </NavLink>
@@ -93,7 +97,7 @@ export default function LeftNavbar() {
           onClick={handleLogout}
         >
           <LogOut className="size-4 shrink-0" />
-          <span>Logout</span>
+          <span>{t('navigation.logout')}</span>
         </Button>
       </div>
     </nav>

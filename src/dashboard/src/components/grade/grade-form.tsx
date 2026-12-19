@@ -13,6 +13,7 @@ import { Spinner } from '../ui/spinner';
 import { getFormString } from '@/forms/form-data.util';
 import { createInitialFormState, type FormState } from '@/forms/state';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { useTranslation } from 'react-i18next';
 
 type GradeFormProps = {
   onCancel: () => void;
@@ -37,9 +38,10 @@ export function GradeForm({
   onCreateSuccess,
   grade,
 }: GradeFormProps) {
+  const { t } = useTranslation();
   const validateGradeForm = (data: GradeFormData) => {
     const errors: Record<string, string> = {};
-    if (!data.name.trim()) errors.name = 'Grade name is required.';
+    if (!data.name.trim()) errors.name = t('forms.grade.nameRequired');
     return errors;
   };
 
@@ -92,7 +94,9 @@ export function GradeForm({
         fieldErrors: {},
         formError:
           getApiErrorMessage(error) ??
-          `Failed to ${grade ? 'update' : 'create'} grade. Please try again later.`,
+          t('common.messages.failedSave', {
+            entity: t('common.entities.grade'),
+          }),
         values: gradeData,
       };
     }
@@ -110,10 +114,10 @@ export function GradeForm({
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="name">Grade Name</FieldLabel>
+          <FieldLabel htmlFor="name">{t('forms.grade.name')}</FieldLabel>
           <Input
             id="name"
-            placeholder="e.g. 1st Grade"
+            placeholder={t('forms.grade.namePlaceholder')}
             name="name"
             defaultValue={state.values?.name ?? grade?.name}
             aria-invalid={!!state.fieldErrors.name}
@@ -126,10 +130,14 @@ export function GradeForm({
 
       <DialogFooter className="pt-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Spinner className="text-black" /> : 'Submit'}
+          {isPending ? (
+            <Spinner className="text-black" />
+          ) : (
+            t('common.actions.submit')
+          )}
         </Button>
       </DialogFooter>
     </form>

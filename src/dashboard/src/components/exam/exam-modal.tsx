@@ -1,6 +1,7 @@
 import type { ExamDto } from 'dtos';
 import { ExamForm } from './exam-form';
 import { FormDialog } from '../ui/form-dialog';
+import { useTranslation } from 'react-i18next';
 
 type ExamModalProps = {
   open: boolean;
@@ -17,15 +18,16 @@ export default function ExamModal({
   onCreateSuccess,
   onClose,
 }: ExamModalProps) {
+  const { t } = useTranslation();
   return (
     <FormDialog
       open={open}
       onClose={onClose}
-      title={exam ? 'Update Exam' : 'Create Exam'}
+      title={t(exam ? 'forms.exam.updateTitle' : 'forms.exam.createTitle')}
       description={
         exam
-          ? 'Update the exam details and save your changes.'
-          : 'Fill in the details below to add a new exam to the system.'
+          ? t('forms.exam.updateDescription')
+          : t('forms.exam.createDescription')
       }
     >
       <ExamForm
