@@ -3,32 +3,37 @@ import { Prisma } from '@prisma/client';
 import { TeacherFeedbackDto } from 'dtos';
 import { TeacherFeedbackDomain } from '../domain/teacher-feedback.domain';
 
+export const teacherFeedbackInclude = {
+  student: {
+    select: {
+      user: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+        },
+      },
+    },
+  },
+  generatedByUser: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+    },
+  },
+  curriculum: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+} satisfies Prisma.FeedbackInclude;
+
 export type TeacherFeedbackWithRelations = Prisma.FeedbackGetPayload<{
-  include: {
-    student: {
-      select: {
-        user: {
-          select: {
-            id: true;
-            firstName: true;
-            lastName: true;
-            email: true;
-          };
-        };
-      };
-    };
-    generatedByUser: {
-      select: {
-        id: true;
-        firstName: true;
-        lastName: true;
-        email: true;
-      };
-    };
-    curriculum: {
-      select: { id: true; name: true };
-    };
-  };
+  include: typeof teacherFeedbackInclude;
 }>;
 
 @Injectable()

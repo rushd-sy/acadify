@@ -1,9 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeacherFeedbackDto, TeacherFeedbackDto } from 'dtos';
-import {
-  TeacherFeedbackAssignmentNotFoundError,
-  TeacherFeedbackStudentNotAssignedError,
-} from '../domain/teacher-feedback.errors';
 import { TeacherFeedbackRepository } from '../data/teacher-feedback.repository';
 import { TeacherFeedbackMapper } from '../mappers/teacher-feedback.mapper';
 
@@ -24,29 +20,18 @@ export class TeacherFeedbackService {
     dto: CreateTeacherFeedbackDto,
     generatedBy: number,
   ): Promise<TeacherFeedbackDto> {
-    const assignment = await this.repository.findActiveAssignment(
-      dto.sectionCurriculumTeacherId,
-      generatedBy,
-    );
-
-    if (!assignment) {
-      throw new TeacherFeedbackAssignmentNotFoundError();
-    }
-
-    const isStudentAssigned = await this.repository.isStudentAssigned(
+    const isStudentActive = await this.repository.isStudentActive(
       dto.studentId,
-      assignment.sectionId,
     );
 
-    if (!isStudentAssigned) {
-      throw new TeacherFeedbackStudentNotAssignedError();
+    if (!isStudentActive) {
+      throw new NotFoundException('Student not found.');
     }
 
     const feedback = await this.repository.create({
       studentId: dto.studentId,
       generatedBy,
-      curriculumId: assignment.curriculumId,
-      sectionCurriculumTeacherId: assignment.id,
+      curriculumId: dto.curriculumId,
       summary: dto.summary,
       createdBy: generatedBy,
     });

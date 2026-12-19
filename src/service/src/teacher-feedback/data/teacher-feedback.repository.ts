@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TeacherFeedbackDomain } from '../domain/teacher-feedback.domain';
-import { TeacherFeedbackMapper } from '../mappers/teacher-feedback.mapper';
+import {
+  TeacherFeedbackMapper,
+  teacherFeedbackInclude,
+} from '../mappers/teacher-feedback.mapper';
 
 @Injectable()
 export class TeacherFeedbackRepository {
@@ -22,91 +25,34 @@ export class TeacherFeedbackRepository {
           archivedAt: null,
         },
       },
-      include: {
-        student: {
-          select: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-              },
-            },
-          },
-        },
-        generatedByUser: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-          },
-        },
-        curriculum: {
-          select: { id: true, name: true },
-        },
-      },
+      include: teacherFeedbackInclude,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     return feedbackEntries.map((entry) => this.mapper.toDomain(entry));
   }
 
-  async findActiveAssignment(
-    assignmentId: number,
-    teacherId: number,
-  ): Promise<{
-    id: number;
-    sectionId: number;
-    curriculumId: number;
-  } | null> {
-    return this.prisma.sectionCurriculumTeacher.findFirst({
+  async isStudentActive(studentId: number): Promise<boolean> {
+    const student = await this.prisma.student.findFirst({
       where: {
-        id: assignmentId,
-        userId: teacherId,
+        userId: studentId,
         archivedAt: null,
-        teacher: {
+        user: {
           archivedAt: null,
-          user: { archivedAt: null },
         },
-        section: { archivedAt: null },
-        curriculum: { archivedAt: null },
       },
       select: {
-        id: true,
-        sectionId: true,
-        curriculumId: true,
+        userId: true,
       },
     });
-  }
 
-  async isStudentAssigned(
-    studentId: number,
-    sectionId: number,
-  ): Promise<boolean> {
-    const studentSection = await this.prisma.studentSection.findFirst({
-      where: {
-        studentId,
-        sectionId,
-        archivedAt: null,
-        section: { archivedAt: null },
-        student: {
-          archivedAt: null,
-          user: { archivedAt: null },
-        },
-      },
-      select: { id: true },
-    });
-
-    return studentSection !== null;
+    return student !== null;
   }
 
   async create(input: {
     studentId: number;
     generatedBy: number;
-    curriculumId: number;
-    sectionCurriculumTeacherId: number;
+    curriculumId?: number;
     summary: string;
     createdBy: number;
   }): Promise<TeacherFeedbackDomain> {
@@ -114,36 +60,13 @@ export class TeacherFeedbackRepository {
       data: {
         studentId: input.studentId,
         generatedBy: input.generatedBy,
-        curriculumId: input.curriculumId,
-        sectionCurriculumTeacherId: input.sectionCurriculumTeacherId,
+        ...(input.curriculumId !== undefined
+          ? { curriculumId: input.curriculumId }
+          : {}),
         summary: input.summary,
         createdBy: input.createdBy,
       },
-      include: {
-        student: {
-          select: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-              },
-            },
-          },
-        },
-        generatedByUser: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-          },
-        },
-        curriculum: {
-          select: { id: true, name: true },
-        },
-      },
+      include: teacherFeedbackInclude,
     });
 
     return this.mapper.toDomain(feedback);
