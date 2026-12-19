@@ -12,3 +12,4 @@ export * from './exam-section';
 export * from './exam-student-mark';
 export * from './section-student';
 export * from './teacher-feedback';
+export * from './notification';
