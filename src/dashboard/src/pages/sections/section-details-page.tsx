@@ -40,9 +40,6 @@ import { useTranslation } from 'react-i18next';
 type SectionTeacher = NonNullable<SectionDto['teachers']>[number];
 type SectionStudent = NonNullable<SectionDto['students']>[number];
 
-const getStudentNumber = (student: SectionStudent) =>
-  `202300${student.studentId}`;
-
 export default function SectionDetailsPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
@@ -312,8 +309,7 @@ export default function SectionDetailsPage() {
       `${student.studentFirstName} ${student.studentLastName}`
         .toLowerCase()
         .includes(searchValue) ||
-      student.email.toLowerCase().includes(searchValue) ||
-      getStudentNumber(student).includes(searchValue)
+      student.email.toLowerCase().includes(searchValue)
     );
   });
 
@@ -358,11 +354,6 @@ export default function SectionDetailsPage() {
           </span>
         </div>
       ),
-    },
-    {
-      id: 'number',
-      header: t('common.fields.number'),
-      cell: (student) => getStudentNumber(student),
     },
     {
       id: 'email',

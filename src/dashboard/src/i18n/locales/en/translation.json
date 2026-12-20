@@ -192,7 +192,7 @@
       "teachers": "Teachers",
       "students": "Students",
       "searchTeachers": "Search teachers by name...",
-      "searchStudents": "Search students by name, email, or number...",
+      "searchStudents": "Search students by name or email...",
       "noTeachers": "No teachers assigned to this section yet.",
       "noStudents": "No students found in this section.",
       "studentNotFound": "Section not found.",
