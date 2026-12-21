@@ -123,7 +123,6 @@ export class TeacherFeedbackRepository {
       },
       include: teacherFeedbackInclude,
     });
-
     return this.mapper.toDomain(feedback);
   }
 }

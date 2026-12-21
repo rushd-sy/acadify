@@ -1,8 +1,8 @@
 import {
   IsInt,
   IsNotEmpty,
-  IsOptional,
   IsString,
+  IsOptional,
   ValidateIf,
 } from 'class-validator';
 
