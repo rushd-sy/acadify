@@ -402,7 +402,7 @@ export default function SectionDetailsPage() {
               {t('common.fields.grade')}
             </span>
             <p className="mt-1 text-lg font-semibold text-foreground">
-              {section.gradeId}
+              {section.grade?.name ?? '—'}
             </p>
           </div>
 

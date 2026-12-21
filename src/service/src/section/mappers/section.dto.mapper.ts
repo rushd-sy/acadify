@@ -18,6 +18,14 @@ export class SectionDtoMapper {
       name: assembledData.section.name,
       academicYear: assembledData.section.academicYear,
       gradeId: assembledData.section.gradeId,
+      ...(assembledData.section.grade
+        ? {
+            grade: {
+              id: assembledData.section.grade.id,
+              name: assembledData.section.grade.name,
+            },
+          }
+        : {}),
       teachers: assembledData.teachers || [],
       students: assembledData.students || [],
     };

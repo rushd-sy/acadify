@@ -1,6 +1,12 @@
-import { Section, SectionCurriculumTeacher, Prisma } from '@prisma/client';
+import {
+  Grade,
+  Section,
+  SectionCurriculumTeacher,
+  Prisma,
+} from '@prisma/client';
 
 export type SectionWithRelations = Section & {
+  grade?: Pick<Grade, 'id' | 'name'> | null;
   sectionCurriculumTeachers?: SectionCurriculumTeacher[];
 };
 

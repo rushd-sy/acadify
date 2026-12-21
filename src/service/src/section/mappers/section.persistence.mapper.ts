@@ -11,6 +11,12 @@ export class SectionPersistenceMapper {
       name: prismaSection.name,
       academicYear: prismaSection.academicYear,
       gradeId: prismaSection.gradeId,
+      grade: prismaSection.grade
+        ? {
+            id: prismaSection.grade.id,
+            name: prismaSection.grade.name,
+          }
+        : undefined,
       assignments: prismaSection.sectionCurriculumTeachers
         ? prismaSection.sectionCurriculumTeachers.map((tc) =>
             SectionCurriculumTeacher.fromPersistence({
