@@ -52,18 +52,18 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[#F7F3EC] px-4 py-6 text-[#171717]">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-6 text-foreground">
       <h1 className="mb-6">
         <img src="/acadify-logo.svg" alt="Acadify" className="h-20 w-auto" />
       </h1>
 
-      <Card className="w-full max-w-md rounded-3xl border border-[#E6DFD2] bg-[#FBF9F5] text-[#171717] shadow-[0_2px_5px_rgba(0,0,0,0.08)]">
+      <Card className="w-full max-w-md rounded-3xl">
         <CardHeader className="space-y-2 px-6 pb-5 pt-7">
           <CardTitle className="text-center text-2xl font-semibold">
             {t('login.title')}
           </CardTitle>
 
-          <CardDescription className="text-center text-sm leading-relaxed text-[#737373] sm:text-base">
+          <CardDescription className="text-center text-sm leading-relaxed sm:text-base">
             {t('login.description')}
           </CardDescription>
         </CardHeader>
@@ -93,7 +93,7 @@ export default function LoginPage() {
                 disabled={isLoading}
                 required
                 autoComplete="email"
-                className="h-11 rounded-xl border-[#E6DFD2] bg-[#F7F3EC] px-4 text-sm shadow-sm focus-visible:ring-[#a3a3a3]/30"
+                className="h-11 rounded-xl px-4"
               />
             </div>
 
@@ -111,7 +111,7 @@ export default function LoginPage() {
                 disabled={isLoading}
                 required
                 autoComplete="current-password"
-                className="h-11 rounded-xl border-[#E6DFD2] bg-[#F7F3EC] px-4 text-sm shadow-sm focus-visible:ring-[#a3a3a3]/30"
+                className="h-11 rounded-xl px-4"
               />
             </div>
           </CardContent>
@@ -119,8 +119,9 @@ export default function LoginPage() {
           <CardFooter className="border-0 bg-transparent px-6 pb-7 pt-5">
             <Button
               type="submit"
+              variant="default"
               disabled={isLoading}
-              className="h-11 w-full rounded-xl bg-[#171717] text-sm font-medium text-white hover:bg-[#333333] disabled:opacity-60"
+              className="h-11 w-full rounded-xl text-sm font-medium"
             >
               {isLoading ? (
                 <>
@@ -134,23 +135,6 @@ export default function LoginPage() {
           </CardFooter>
         </form>
       </Card>
-      <p className="mt-6 max-w-sm px-4 text-center text-sm leading-6 text-[#737373]">
-        {t('login.legalIntro')}{' '}
-        <a
-          href="/terms"
-          className="underline underline-offset-4 hover:text-[#171717]"
-        >
-          {t('login.terms')}
-        </a>{' '}
-        {t('login.and')}{' '}
-        <a
-          href="/privacy"
-          className="underline underline-offset-4 hover:text-[#171717]"
-        >
-          {t('login.privacy')}
-        </a>
-        {t('login.legalEnd')}
-      </p>
     </main>
   );
 }
