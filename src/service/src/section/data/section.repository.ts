@@ -10,6 +10,18 @@ import {
 
 const PRISMA_UNIQUE_CONSTRAINT_ERROR = 'P2002';
 
+const sectionInclude = {
+  grade: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+  sectionCurriculumTeachers: {
+    where: { archivedAt: null },
+  },
+};
+
 @Injectable()
 export class SectionRepository {
   constructor(
@@ -23,11 +35,7 @@ export class SectionRepository {
         id,
         archivedAt: null,
       },
-      include: {
-        sectionCurriculumTeachers: {
-          where: { archivedAt: null },
-        },
-      },
+      include: sectionInclude,
     });
 
     return section ? this.mapper.toDomain(section) : null;
@@ -41,11 +49,7 @@ export class SectionRepository {
         },
         archivedAt: null,
       },
-      include: {
-        sectionCurriculumTeachers: {
-          where: { archivedAt: null },
-        },
-      },
+      include: sectionInclude,
     });
 
     return sections.map((section) => this.mapper.toDomain(section));
@@ -55,11 +59,7 @@ export class SectionRepository {
     const sections = await this.prisma.section.findMany({
       where: { archivedAt: null },
       orderBy: { name: 'asc' },
-      include: {
-        sectionCurriculumTeachers: {
-          where: { archivedAt: null },
-        },
-      },
+      include: sectionInclude,
     });
 
     return sections.map((section) => this.mapper.toDomain(section));
@@ -335,11 +335,7 @@ export class SectionRepository {
 
         const completeSection = await tx.section.findUnique({
           where: { id: savedSectionId },
-          include: {
-            sectionCurriculumTeachers: {
-              where: { archivedAt: null },
-            },
-          },
+          include: sectionInclude,
         });
 
         return this.mapper.toDomain(completeSection!);

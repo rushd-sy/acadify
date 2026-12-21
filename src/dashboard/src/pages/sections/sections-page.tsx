@@ -114,9 +114,9 @@ export default function SectionsPage() {
       accessorKey: 'academicYear',
     },
     {
-      id: 'gradeId',
+      id: 'grade',
       header: t('common.fields.grade'),
-      accessorKey: 'gradeId',
+      cell: (section) => section.grade?.name ?? '—',
     },
   ];
 

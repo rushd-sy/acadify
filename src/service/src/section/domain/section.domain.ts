@@ -7,11 +7,17 @@ import {
   AssignmentNotFoundError,
 } from './section.errors';
 
+export interface SectionGradeInfo {
+  id: number;
+  name: string;
+}
+
 export class SectionDomain extends TraceableDomain {
   id!: number;
   name!: string;
   academicYear!: string;
   gradeId!: number;
+  grade?: SectionGradeInfo;
   sectionCurriculumTeachers!: SectionCurriculumTeacher[];
 
   private constructor(input: {
@@ -19,6 +25,7 @@ export class SectionDomain extends TraceableDomain {
     name: string;
     academicYear: string;
     gradeId: number;
+    grade?: SectionGradeInfo;
     assignments: SectionCurriculumTeacher[];
     createdBy: number;
     createdAt: Date;
@@ -31,6 +38,7 @@ export class SectionDomain extends TraceableDomain {
     this.name = input.name;
     this.academicYear = input.academicYear;
     this.gradeId = input.gradeId;
+    this.grade = input.grade;
     this.sectionCurriculumTeachers = input.assignments;
   }
 
@@ -61,6 +69,7 @@ export class SectionDomain extends TraceableDomain {
     name: string;
     academicYear: string;
     gradeId: number;
+    grade?: SectionGradeInfo;
     assignments: SectionCurriculumTeacher[];
     createdBy: number;
     createdAt: Date;
