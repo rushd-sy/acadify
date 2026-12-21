@@ -1,13 +1,6 @@
 import { api } from '@/lib/api-client';
 import type { CreateTeacherFeedbackDto, TeacherFeedbackDto } from 'dtos';
 
-export type CreateTeacherFeedbackPayload = Pick<
-  CreateTeacherFeedbackDto,
-  'studentId' | 'summary'
-> & {
-  curriculumId?: number;
-};
-
 class TeacherFeedbackService {
   readonly baseUrl = '/api/teacher-feedback';
 
@@ -17,7 +10,7 @@ class TeacherFeedbackService {
   }
 
   async createFeedback(
-    payload: CreateTeacherFeedbackPayload,
+    payload: CreateTeacherFeedbackDto,
   ): Promise<TeacherFeedbackDto> {
     const response = await api.post<TeacherFeedbackDto>(this.baseUrl, payload);
     return response.data;
