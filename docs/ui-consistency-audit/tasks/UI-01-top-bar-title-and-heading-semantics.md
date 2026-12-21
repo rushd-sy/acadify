@@ -8,7 +8,7 @@
 | Depends on  | none                   |
 | Blocks      | none                   |
 | Ships alone | Yes                    |
-| Assignee            | Mohammad                       |
+| Assignee    | Mohammad               |
 
 ## Brief
 
