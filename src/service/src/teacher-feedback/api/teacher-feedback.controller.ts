@@ -2,12 +2,19 @@ import {
   Body,
   Controller,
   Get,
+  ParseIntPipe,
   Post,
+  Put,
+  Param,
   Req,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
-import { CreateTeacherFeedbackDto, TeacherFeedbackDto } from 'dtos';
+import {
+  CreateTeacherFeedbackDto,
+  TeacherFeedbackDto,
+  UpdateFeedbackDto,
+} from 'dtos';
 import type { AuthenticatedRequest } from '../../auth/api/types/authenticated-request.type';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { TeacherFeedbackDomainExceptionFilter } from '../filters/teacher-feedback-domain-exception.filter';
@@ -32,5 +39,14 @@ export class TeacherFeedbackController {
     @Req() req: AuthenticatedRequest,
   ): Promise<TeacherFeedbackDto> {
     return this.teacherFeedbackService.create(dto, req.user.id);
+  }
+
+  @Put(':id')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateFeedbackDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<TeacherFeedbackDto> {
+    return this.teacherFeedbackService.update(id, dto, req.user.id);
   }
 }

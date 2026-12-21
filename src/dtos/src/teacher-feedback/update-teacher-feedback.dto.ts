@@ -19,9 +19,5 @@ export class UpdateFeedbackDto {
 
   @IsInt()
   @IsOptional()
-  curriculumId?: number;
-
-  @IsInt()
-  @IsOptional()
-  sectionCurriculumTeacherId?: number;
+  curriculumId?: number | null;
 }
