@@ -37,9 +37,7 @@
       "back": "Back",
       "tryAgain": "Try Again",
       "clearSearch": "Clear search",
-      "clear": "Clear",
-      "yes": "Yes",
-      "no": "No"
+      "clear": "Clear"
     },
     "fields": {
       "id": "ID",

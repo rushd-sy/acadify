@@ -8,6 +8,7 @@
 | Depends on  | none                                                 |
 | Blocks      | UI-25 (soft: avoids someone "fixing" the wrong file) |
 | Ships alone | Yes                                                  |
+| Assignee    | Adel                                                 |
 
 ## Brief
 
