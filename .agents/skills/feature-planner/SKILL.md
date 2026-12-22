@@ -41,8 +41,7 @@ Follow repository AGENTS.md. Remain read-only throughout planning unless the use
 - Layer-specific tickets (DTO/data/service/dashboard) are acceptable when independently reviewable and useful for team PRs. Keep each PR scope coherent; identify dependencies on unmerged work and intended integration order.
 - Name actual blocking tickets exactly; avoid circular or unnecessary dependencies.
 - Sub-tasks describe concrete implementation work, not duplicated acceptance criteria.
-- Do not add unit/integration test tickets or sub-tasks unless explicitly requested. Acceptance criteria must still be verifiable.
-- Do not introduce unapproved features, refactors or architectural decisions.
+- Include relevant testing requirements and sub-tasks according to the testing policy defined in `AGENTS.md`.- Do not introduce unapproved features, refactors or architectural decisions.
 - Surface known security or integrity gaps as explicit decisions or approved follow-up tickets, not hidden assumptions. Do not invent a permissions system or silently defer a blocker.
 - Check coverage of the approved scope, ordering, dependencies and duplication before returning tickets.
 - Do not implement, create external tickets or modify repository files unless separately authorized.

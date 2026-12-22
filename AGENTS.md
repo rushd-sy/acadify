@@ -93,8 +93,7 @@
 - Build shared DTOs before dependent packages when needed; generate Prisma client if required.
 - Run proportionate non-destructive checks on affected packages: formatting, lint, type/build and relevant existing tests where practical. Note CI also runs `pnpm prettier --check .`, `dtos` build, `service`/`dashboard` lint and build, and RabbitMQ-backed messaging e2e tests (requiring Postgres and RabbitMQ services).
 - Both `service` and `dtos` lint scripts currently use `--fix` (and root `pnpm lint` runs across all packages); prefer non-mutating checks or explicitly scoped files, and avoid repository-wide formatting changes.
-- Do not add unit/integration test deliverables by default; honor explicit requirements and do not weaken existing tests or CI.
-- Remove newly introduced unused exports/helpers and duplicated validation; avoid unrelated cleanup.
+- Follow the existing testing patterns and coverage of the target module. Add or update relevant unit and integration tests when warranted by the change. Honor explicit testing requirements and never weaken existing tests or CI checks.- Remove newly introduced unused exports/helpers and duplicated validation; avoid unrelated cleanup.
 - Review the final diff against the request. Report checks actually run, failures and skipped checks honestly.
 
 ## Workflow routing

@@ -50,8 +50,7 @@ Before modifying any code, review findings from scoping and reference inspection
 
 - Inspect the diff and trace each AC to actual implementation evidence.
 - Apply a risk-based pre-review: input validation and wire types; actor/ownership and archived relations; concurrency and constraints; async failure/retry/close; en/ar parity, RTL and keyboard focus; shared component/seed scope. Check only relevant items.
-- Run relevant non-destructive checks using `.github/workflows/ci.yml` and package scripts (root `pnpm test` is a placeholder; run package-level tests such as `pnpm --filter service test`, and `test:e2e` when RabbitMQ/Postgres prerequisites apply). Remember both `service` and `dtos` lint scripts use `--fix`; avoid broad auto-fix runs and destructive database operations.
-- Build shared DTOs and generate Prisma client when required; verify affected consumers.
+- Run relevant checks according to the "Working tree and validation" section of AGENTS.md.- Build shared DTOs and generate Prisma client when required; verify affected consumers.
 - Run relevant existing tests when practical. Do not claim unexecuted checks passed.
 - Fix task-related failures within scope and recheck the affected behavior. Report unrelated failures or unavailable environment prerequisites.
 - Ensure no unrelated files or secrets were introduced. Do not commit, push, merge or deploy without explicit authorization.
