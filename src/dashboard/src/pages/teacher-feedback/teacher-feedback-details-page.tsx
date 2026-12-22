@@ -29,7 +29,7 @@ export default function TeacherFeedbackDetailsPage() {
       <Card className="border-0 shadow-none">
         <CardHeader className="border-b bg-white pb-6 px-0">
           <CardTitle className="mx-auto text-2xl font-bold">
-            {t('pages.feedback.details')}
+            <h1>{t('pages.feedback.details')}</h1>
           </CardTitle>
         </CardHeader>
 

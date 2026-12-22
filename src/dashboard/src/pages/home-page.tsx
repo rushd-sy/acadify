@@ -9,7 +9,7 @@ export default function HomePage() {
       <Card className="w-full max-w-3xl text-center shadow-sm border-gray-100">
         <CardHeader className="pb-4">
           <CardTitle className="text-4xl font-bold text-gray-900 tracking-tight">
-            {t('home.title')}
+            <h1>{t('home.title')}</h1>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">

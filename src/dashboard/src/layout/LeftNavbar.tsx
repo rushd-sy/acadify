@@ -1,33 +1,10 @@
-import {
-  BookOpen,
-  FileText,
-  GraduationCap,
-  Home,
-  Layers3,
-  LogOut,
-  MessageSquare,
-  Users,
-} from 'lucide-react';
+import { GraduationCap, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../providers/auth.context';
-
-const NAVBAR_ELEMENTS = [
-  { name: 'navigation.home', path: '/home', icon: Home },
-  { name: 'navigation.students', path: '/students', icon: Users },
-  { name: 'navigation.teachers', path: '/teachers', icon: Users },
-  { name: 'navigation.curriculums', path: '/curriculums', icon: BookOpen },
-  { name: 'navigation.sections', path: '/sections', icon: Layers3 },
-  { name: 'navigation.grades', path: '/grades', icon: BookOpen },
-  { name: 'navigation.exams', path: '/exams', icon: FileText },
-  {
-    name: 'navigation.teacherFeedback',
-    path: '/teacher-feedback',
-    icon: MessageSquare,
-  },
-];
+import { NAVBAR_ELEMENTS } from './navigation';
 
 export default function LeftNavbar() {
   const navigate = useNavigate();
