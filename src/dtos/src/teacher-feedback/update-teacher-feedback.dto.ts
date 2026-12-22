@@ -1,8 +1,8 @@
 import {
   IsInt,
   IsNotEmpty,
-  IsOptional,
   IsString,
+  IsOptional,
   ValidateIf,
 } from 'class-validator';
 
@@ -19,9 +19,5 @@ export class UpdateFeedbackDto {
 
   @IsInt()
   @IsOptional()
-  curriculumId?: number;
-
-  @IsInt()
-  @IsOptional()
-  sectionCurriculumTeacherId?: number;
+  curriculumId?: number | null;
 }

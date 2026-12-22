@@ -1,5 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { CreateTeacherFeedbackDto, TeacherFeedbackDto } from 'dtos';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  Injectable,
+} from '@nestjs/common';
+import {
+  CreateTeacherFeedbackDto,
+  TeacherFeedbackDto,
+  UpdateFeedbackDto,
+} from 'dtos';
 import { TeacherFeedbackRepository } from '../data/teacher-feedback.repository';
 import { TeacherFeedbackMapper } from '../mappers/teacher-feedback.mapper';
 
@@ -37,5 +46,61 @@ export class TeacherFeedbackService {
     });
 
     return this.mapper.toDto(feedback);
+  }
+
+  async update(
+    id: number,
+    dto: UpdateFeedbackDto,
+    currentUserId: number,
+  ): Promise<TeacherFeedbackDto> {
+    if (
+      dto.summary === undefined &&
+      dto.studentId === undefined &&
+      dto.curriculumId === undefined
+    ) {
+      throw new BadRequestException(
+        'At least one field must be provided for update.',
+      );
+    }
+    const feedback = await this.repository.findActiveById(id);
+
+    if (!feedback) {
+      throw new NotFoundException('Teacher feedback not found.');
+    }
+
+    if (feedback.generatedBy !== currentUserId) {
+      throw new ForbiddenException(
+        'You are not allowed to update this feedback.',
+      );
+    }
+
+    if (dto.studentId !== undefined) {
+      const isStudentActive = await this.repository.isStudentActive(
+        dto.studentId,
+      );
+
+      if (!isStudentActive) {
+        throw new NotFoundException('Student not found.');
+      }
+    }
+
+    if (dto.curriculumId !== undefined && dto.curriculumId !== null) {
+      const isCurriculumActive = await this.repository.isCurriculumActive(
+        dto.curriculumId,
+      );
+
+      if (!isCurriculumActive) {
+        throw new NotFoundException('Curriculum not found.');
+      }
+    }
+
+    const updatedFeedback = await this.repository.update(id, {
+      summary: dto.summary,
+      studentId: dto.studentId,
+      curriculumId: dto.curriculumId,
+      updatedBy: currentUserId,
+    });
+
+    return this.mapper.toDto(updatedFeedback);
   }
 }

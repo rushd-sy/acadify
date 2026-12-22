@@ -71,4 +71,58 @@ export class TeacherFeedbackRepository {
 
     return this.mapper.toDomain(feedback);
   }
+
+  async findActiveById(id: number): Promise<TeacherFeedbackDomain | null> {
+    const feedback = await this.prisma.feedback.findFirst({
+      where: {
+        id,
+        archivedAt: null,
+      },
+      include: teacherFeedbackInclude,
+    });
+
+    return feedback ? this.mapper.toDomain(feedback) : null;
+  }
+
+  async isCurriculumActive(curriculumId: number): Promise<boolean> {
+    const curriculum = await this.prisma.curriculum.findFirst({
+      where: {
+        id: curriculumId,
+        archivedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return curriculum !== null;
+  }
+
+  async update(
+    id: number,
+    input: {
+      summary?: string;
+      studentId?: number;
+      curriculumId?: number | null;
+      updatedBy: number;
+    },
+  ): Promise<TeacherFeedbackDomain> {
+    const feedback = await this.prisma.feedback.update({
+      where: {
+        id,
+      },
+      data: {
+        ...(input.summary !== undefined ? { summary: input.summary } : {}),
+        ...(input.studentId !== undefined
+          ? { studentId: input.studentId }
+          : {}),
+        ...(input.curriculumId !== undefined
+          ? { curriculumId: input.curriculumId }
+          : {}),
+        updatedBy: input.updatedBy,
+      },
+      include: teacherFeedbackInclude,
+    });
+    return this.mapper.toDomain(feedback);
+  }
 }
