@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+import AddFeedbackModal from '@/components/section/add-feedback-modal';
 import SectionModal from '@/components/section/section-modal';
 
 import { useDeleteModal } from '@/hooks/use-delete-modal';
@@ -54,6 +55,7 @@ export default function SectionDetailsPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isAddStudentModalOpen, setIsAddStudentModalOpen] = useState(false);
   const [isAddTeacherModalOpen, setIsAddTeacherModalOpen] = useState(false);
+  const [isAddFeedbackModalOpen, setIsAddFeedbackModalOpen] = useState(false);
 
   const [studentSearch, setStudentSearch] = useState('');
   const [teacherSearch, setTeacherSearch] = useState('');
@@ -373,13 +375,23 @@ export default function SectionDetailsPage() {
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          onClick={() => setIsEditModalOpen(true)}
-          className="shrink-0 gap-2"
-        >
-          {t('pages.sections.edit')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            onClick={() => setIsAddFeedbackModalOpen(true)}
+            className="shrink-0 gap-2"
+          >
+            {t('pages.sections.addFeedback')}
+          </Button>
+
+          <Button
+            variant="secondary"
+            onClick={() => setIsEditModalOpen(true)}
+            className="shrink-0 gap-2"
+          >
+            {t('pages.sections.edit')}
+          </Button>
+        </div>
       </header>
 
       <section className="mb-8 border-b border-border pb-8">
@@ -749,6 +761,12 @@ export default function SectionDetailsPage() {
         onClose={closeRemoveTeacherModal}
         isLoading={isRemovingTeacher}
         error={removeTeacherError}
+      />
+
+      <AddFeedbackModal
+        open={isAddFeedbackModalOpen}
+        onClose={() => setIsAddFeedbackModalOpen(false)}
+        students={studentsList}
       />
     </div>
   );
