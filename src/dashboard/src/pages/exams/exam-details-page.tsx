@@ -233,9 +233,7 @@ export default function ExamDetailsPage() {
                 {t('common.fields.curriculum')}
               </span>
               <span className="text-lg font-semibold">
-                {exam.curriculumId
-                  ? t('common.formats.curriculumId', { id: exam.curriculumId })
-                  : '—'}
+                {exam.curriculum?.name ?? '—'}
               </span>
             </div>
 

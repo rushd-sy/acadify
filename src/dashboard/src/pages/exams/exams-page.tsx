@@ -123,11 +123,11 @@ export default function ExamsPage() {
       sortValue: (exam) => new Date(exam.date).getTime(),
     },
     {
-      id: 'curriculumId',
-      header: t('common.fields.curriculumId'),
-      accessorKey: 'curriculumId',
+      id: 'curriculum',
+      header: t('common.fields.curriculum'),
       sortable: true,
-      cell: (exam) => exam.curriculumId ?? '—',
+      cell: (exam) => exam.curriculum?.name ?? '—',
+      sortValue: (exam) => exam.curriculum?.name ?? null,
     },
     {
       id: 'minScore',

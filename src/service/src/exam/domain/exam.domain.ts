@@ -2,8 +2,13 @@ import {
   DuplicateExamSectionError,
   InvalidExamScoreRangeError,
 } from './exam.errors';
-import { TraceableDomain } from 'src/utils/traceable.domain';
+import { TraceableDomain } from '../../utils/traceable.domain';
 import { ExamSection } from './exam-section.entity';
+
+export interface ExamCurriculumInfo {
+  id: number;
+  name: string;
+}
 
 export class ExamDomain extends TraceableDomain {
   id: number;
@@ -12,6 +17,7 @@ export class ExamDomain extends TraceableDomain {
   date: Date;
   documentUrl?: string;
   curriculumId?: number;
+  curriculum?: ExamCurriculumInfo;
   minScore: number;
   maxScore: number;
   examSections: ExamSection[];
@@ -23,6 +29,7 @@ export class ExamDomain extends TraceableDomain {
     date: Date;
     documentUrl?: string;
     curriculumId?: number;
+    curriculum?: ExamCurriculumInfo;
     minScore: number;
     maxScore: number;
     examSections: ExamSection[];
@@ -39,6 +46,7 @@ export class ExamDomain extends TraceableDomain {
     this.date = input.date;
     this.documentUrl = input.documentUrl;
     this.curriculumId = input.curriculumId;
+    this.curriculum = input.curriculum;
     this.minScore = input.minScore;
     this.maxScore = input.maxScore;
     this.examSections = input.examSections;
@@ -79,6 +87,7 @@ export class ExamDomain extends TraceableDomain {
     date: Date;
     documentUrl?: string;
     curriculumId?: number;
+    curriculum?: ExamCurriculumInfo;
     minScore: number;
     maxScore: number;
     examSections: ExamSection[];
