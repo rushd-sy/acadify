@@ -122,42 +122,6 @@ export class NotificationDomain extends TraceableDomain {
     return new NotificationDomain(input);
   }
 
-  markAsRead(updatedBy: number, readAt: Date = new Date()): void {
-    if (this.isRead) {
-      return;
-    }
-
-    this.isRead = true;
-    this.readAt = readAt;
-    this.updatedBy = updatedBy;
-    this.updatedAt = new Date();
-  }
-
-  markTelegramSent(updatedBy: number, sentAt: Date = new Date()): void {
-    this.telegramStatus = TelegramDeliveryStatus.SENT;
-    this.telegramSentAt = sentAt;
-    this.telegramError = null;
-    this.updatedBy = updatedBy;
-    this.updatedAt = new Date();
-  }
-
-  markTelegramFailed(errorMessage: string, updatedBy: number): void {
-    this.telegramStatus = TelegramDeliveryStatus.FAILED;
-    this.telegramError = NotificationDomain.normalizeRequired(
-      errorMessage,
-      'Telegram error',
-    );
-    this.updatedBy = updatedBy;
-    this.updatedAt = new Date();
-  }
-
-  markTelegramSkipped(updatedBy: number, reason?: string): void {
-    this.telegramStatus = TelegramDeliveryStatus.SKIPPED;
-    this.telegramError = reason?.trim() || null;
-    this.updatedBy = updatedBy;
-    this.updatedAt = new Date();
-  }
-
   private static normalizeRequired(value: string, fieldName: string): string {
     const trimmed = value.trim();
     if (!trimmed) {

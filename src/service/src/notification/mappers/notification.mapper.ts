@@ -42,9 +42,6 @@ export class NotificationMapper {
       metadata: domain.metadata,
       isRead: domain.isRead,
       readAt: domain.readAt,
-      telegramStatus: domain.telegramStatus,
-      telegramSentAt: domain.telegramSentAt,
-      telegramError: domain.telegramError,
       createdAt: domain.createdAt,
     };
   }
