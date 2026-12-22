@@ -384,6 +384,7 @@ export default function ExamDetailsPage() {
             t('common.formats.sectionId', { id: sectionToDelete?.sectionId }),
           exam: exam.title,
         })}
+        confirmLabel={t('common.actions.remove')}
         onConfirm={handleConfirmRemoveSection}
         onClose={closeRemoveSectionModal}
         isLoading={isRemovingSection}

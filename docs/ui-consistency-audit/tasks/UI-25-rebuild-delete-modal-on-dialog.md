@@ -7,6 +7,7 @@
 | Priority    | **P0** · rank #5 of 33 |
 | Depends on  | UI-24 (soft)           |
 | Ships alone | Yes                    |
+| Assignee    | Adel                   |
 
 ## Brief
 
