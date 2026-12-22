@@ -28,6 +28,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
 
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -92,6 +93,7 @@
 
   /* Semantic status */
   --destructive: #b91c1c;
+  --destructive-foreground: var(--brand-white);
 
   /* Borders and focus */
   --border: var(--brand-sand);
@@ -145,6 +147,7 @@
   --accent-foreground: var(--brand-paper);
 
   --destructive: #f87171;
+  --destructive-foreground: var(--brand-deep-stone);
 
   --border: var(--brand-graphite);
   --input: var(--brand-graphite);

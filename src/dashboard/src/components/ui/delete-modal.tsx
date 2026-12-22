@@ -1,11 +1,21 @@
-import { useEffect } from 'react';
-import { Spinner } from './spinner';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from './button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './dialog';
+import { Spinner } from './spinner';
 
 type DeleteModalProps = {
   open: boolean;
   title?: string;
-  message: React.ReactNode;
+  message: ReactNode;
+  confirmLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
   isLoading?: boolean;
@@ -16,73 +26,79 @@ export default function DeleteModal({
   open,
   title,
   message,
+  confirmLabel,
   onConfirm,
   onClose,
   isLoading = false,
   error,
 }: DeleteModalProps) {
   const { t } = useTranslation();
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const isCloseCase = event.key === 'Escape' && open && !isLoading;
-      if (isCloseCase) {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, isLoading]);
-
-  if (!open) {
-    return null;
-  }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onClick={(e) => {
-        const isCloseCase = e.target === e.currentTarget && !isLoading;
-        if (isCloseCase) {
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen && !isLoading) {
           onClose();
         }
       }}
     >
-      <div className="w-[400px] rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="mb-4 text-2xl font-semibold">
-          {title ?? t('common.messages.confirmDelete')}
-        </h2>
-        <div className="mb-6 text-gray-700">{message}</div>
+      <DialogContent
+        onEscapeKeyDown={(e) => {
+          if (isLoading) {
+            e.preventDefault();
+          }
+        }}
+        onPointerDownOutside={(e) => {
+          if (isLoading) {
+            e.preventDefault();
+          }
+        }}
+        onInteractOutside={(e) => {
+          if (isLoading) {
+            e.preventDefault();
+          }
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {title ?? t('common.messages.confirmDelete')}
+          </DialogTitle>
+          <DialogDescription asChild={typeof message !== 'string'}>
+            {typeof message === 'string' ? message : <div>{message}</div>}
+          </DialogDescription>
+        </DialogHeader>
+
         {error && (
-          <div className="mb-6 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+          >
             {error}
           </div>
         )}
 
-        <div className="flex justify-end gap-3">
-          <button
+        <DialogFooter>
+          <Button
             type="button"
+            variant="outline"
             onClick={onClose}
             disabled={isLoading}
-            className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300 disabled:cursor-not-allowed"
           >
             {t('common.actions.cancel')}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="destructive"
             onClick={onConfirm}
             disabled={isLoading}
-            className="flex min-w-[80px] items-center justify-center rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isLoading ? (
-              <Spinner className="text-white" />
-            ) : (
-              t('common.actions.delete')
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
+            {isLoading && <Spinner />}
+            {confirmLabel ?? t('common.actions.delete')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

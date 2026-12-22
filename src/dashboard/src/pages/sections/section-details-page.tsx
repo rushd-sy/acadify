@@ -732,6 +732,7 @@ export default function SectionDetailsPage() {
         message={t('common.messages.removeStudentConfirmation', {
           name: `${studentToRemove?.studentFirstName ?? ''} ${studentToRemove?.studentLastName ?? ''}`,
         })}
+        confirmLabel={t('common.actions.remove')}
         onConfirm={handleConfirmRemoveStudent}
         onClose={closeRemoveStudentModal}
         isLoading={isRemovingStudent}
@@ -745,6 +746,7 @@ export default function SectionDetailsPage() {
           name: `${teacherToRemove?.teacherFirstName ?? ''} ${teacherToRemove?.teacherLastName ?? ''}`,
           curriculum: teacherToRemove?.curriculumName ?? '',
         })}
+        confirmLabel={t('common.actions.remove')}
         onConfirm={handleConfirmRemoveTeacher}
         onClose={closeRemoveTeacherModal}
         isLoading={isRemovingTeacher}
