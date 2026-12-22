@@ -53,8 +53,6 @@ export class TeacherFeedbackService {
     dto: UpdateFeedbackDto,
     currentUserId: number,
   ): Promise<TeacherFeedbackDto> {
-    const feedback = await this.repository.findActiveById(id);
-
     if (
       dto.summary === undefined &&
       dto.studentId === undefined &&
@@ -64,6 +62,7 @@ export class TeacherFeedbackService {
         'At least one field must be provided for update.',
       );
     }
+    const feedback = await this.repository.findActiveById(id);
 
     if (!feedback) {
       throw new NotFoundException('Teacher feedback not found.');
