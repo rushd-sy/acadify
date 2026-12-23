@@ -220,9 +220,7 @@ function EditFeedbackModalContent({
       onClose();
     } catch (err) {
       console.error('Failed to update teacher feedback:', err);
-      setFormError(
-        getApiErrorMessage(err) ?? t('pages.feedback.failedUpdate'),
-      );
+      setFormError(getApiErrorMessage(err) ?? t('pages.feedback.failedUpdate'));
     } finally {
       setIsSubmitting(false);
     }
@@ -339,9 +337,7 @@ function EditFeedbackModalContent({
             />
           </div>
 
-          {formError && (
-            <p className="text-sm text-destructive">{formError}</p>
-          )}
+          {formError && <p className="text-sm text-destructive">{formError}</p>}
         </div>
 
         <DialogFooter>
