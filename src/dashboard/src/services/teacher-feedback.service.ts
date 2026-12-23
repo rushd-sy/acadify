@@ -1,5 +1,9 @@
 import { api } from '@/lib/api-client';
-import type { CreateTeacherFeedbackDto, TeacherFeedbackDto } from 'dtos';
+import type {
+  CreateTeacherFeedbackDto,
+  TeacherFeedbackDto,
+  UpdateFeedbackDto,
+} from 'dtos';
 
 class TeacherFeedbackService {
   readonly baseUrl = '/api/teacher-feedback';
@@ -13,6 +17,17 @@ class TeacherFeedbackService {
     payload: CreateTeacherFeedbackDto,
   ): Promise<TeacherFeedbackDto> {
     const response = await api.post<TeacherFeedbackDto>(this.baseUrl, payload);
+    return response.data;
+  }
+
+  async updateFeedback(
+    id: number,
+    payload: UpdateFeedbackDto,
+  ): Promise<TeacherFeedbackDto> {
+    const response = await api.put<TeacherFeedbackDto>(
+      `${this.baseUrl}/${id}`,
+      payload,
+    );
     return response.data;
   }
 }

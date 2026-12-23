@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 
+import EditFeedbackModal from '@/components/teacher-feedback/edit-feedback-modal';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { RowActionsMenu } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import { getApiErrorMessage } from '@/lib/api-error.util';
+import { useAuth } from '@/providers/auth.context';
 import { teacherFeedbackService } from '@/services/teacher-feedback.service';
 
 import type { TeacherFeedbackDto } from 'dtos';
@@ -29,9 +32,12 @@ function formatFeedbackDate(value: Date | string, language?: string): string {
 
 export default function TeacherFeedbackPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [feedbackEntries, setFeedbackEntries] = useState<TeacherFeedbackDto[]>(
     [],
   );
+  const [feedbackToEdit, setFeedbackToEdit] =
+    useState<TeacherFeedbackDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -72,6 +78,15 @@ export default function TeacherFeedbackPage() {
     setIsLoading(true);
     setFetchError(null);
     setRetryCount((previous) => previous + 1);
+  };
+
+  const handleUpdateSuccess = (updatedFeedback: TeacherFeedbackDto) => {
+    setFeedbackEntries((previous) =>
+      previous.map((entry) =>
+        entry.id === updatedFeedback.id ? updatedFeedback : entry,
+      ),
+    );
+    setFeedbackToEdit(null);
   };
 
   const columns: DataTableColumn<TeacherFeedbackDto>[] = [
@@ -198,6 +213,28 @@ export default function TeacherFeedbackPage() {
             );
           },
         }}
+        actions={(entry) =>
+          user?.id === entry.generatedBy ? (
+            <RowActionsMenu
+              label={t('common.messages.actionsFor', {
+                name: `${entry.student.firstName} ${entry.student.lastName}`,
+              })}
+              items={[
+                {
+                  label: t('common.actions.edit'),
+                  onSelect: () => setFeedbackToEdit(entry),
+                },
+              ]}
+            />
+          ) : null
+        }
+      />
+
+      <EditFeedbackModal
+        open={feedbackToEdit !== null}
+        feedback={feedbackToEdit}
+        onClose={() => setFeedbackToEdit(null)}
+        onUpdateSuccess={handleUpdateSuccess}
       />
     </div>
   );

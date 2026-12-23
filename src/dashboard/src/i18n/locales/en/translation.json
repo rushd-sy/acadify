@@ -295,7 +295,11 @@
       "search": "Search by student, author, or summary...",
       "details": "Teacher Feedback Details",
       "invalidId": "Invalid feedback ID.",
-      "detailsPlaceholder": "Details view for feedback #{{id}} is ready for implementation."
+      "detailsPlaceholder": "Details view for feedback #{{id}} is ready for implementation.",
+      "editTitle": "Edit Feedback",
+      "editDescription": "Update the academic feedback details and save your changes.",
+      "failedLoadStudents": "Failed to load students. Please try again.",
+      "failedUpdate": "Failed to update feedback. Please try again."
     },
     "error": {
       "notFound": "Page not found (404)."
