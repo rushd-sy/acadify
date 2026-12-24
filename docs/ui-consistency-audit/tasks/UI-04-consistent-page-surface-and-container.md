@@ -9,6 +9,8 @@
 | Blocks      | none (but touches the root element of almost every page, so it's best landed early; see README "hotspots") |
 | Ships alone | Yes                                                                                                        |
 
+| assign | m0az |
+
 ## Brief
 
 Moving between pages, the content background switches between **white** (Students, Teachers, Sections…) and the brand **beige** (Home, Exam details). Each page also sets its own outer padding and minimum height, so a new page can easily get this wrong too.

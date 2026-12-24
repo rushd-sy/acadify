@@ -105,7 +105,7 @@ export default function TeachersPage() {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <PageHeader
         title={t('pages.teachers.title')}
         description={t('pages.teachers.description')}

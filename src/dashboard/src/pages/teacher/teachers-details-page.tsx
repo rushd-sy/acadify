@@ -99,9 +99,9 @@ export default function TeachersDetailsPage() {
   }
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <Card className="border-0 shadow-none">
-        <CardHeader className="border-b bg-white pb-6 px-0">
+        <CardHeader className="border-b pb-6 px-0">
           <CardTitle className="mx-auto text-2xl font-bold">
             <h1>{t('pages.teachers.details')}</h1>
           </CardTitle>

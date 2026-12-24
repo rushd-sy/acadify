@@ -193,7 +193,7 @@ export default function TeacherFeedbackPage() {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <PageHeader
         title={t('pages.feedback.title')}
         description={t('pages.feedback.description')}

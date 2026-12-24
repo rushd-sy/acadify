@@ -162,7 +162,7 @@ export default function ExamsPage() {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <div className="w-full min-w-0">
         <PageHeader
           title={t('pages.exams.title')}

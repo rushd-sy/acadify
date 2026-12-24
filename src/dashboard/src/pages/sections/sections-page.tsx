@@ -121,7 +121,7 @@ export default function SectionsPage() {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <PageHeader
         title={t('pages.sections.title')}
         description={t('pages.sections.description')}
