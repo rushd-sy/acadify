@@ -3,6 +3,7 @@ import { ClipboardList, ExternalLink } from 'lucide-react';
 import type { ExamSectionDto } from 'dtos';
 import { Button } from '@/components/ui/button';
 import { RowActionsMenu } from '@/components/ui/dropdown-menu';
+import { formatDateTime } from '@/utils/date.util';
 import { getSectionStatus } from '@/utils/exam-status.util';
 import { useTranslation } from 'react-i18next';
 
@@ -20,7 +21,6 @@ export function ExamSectionCard({
 }: ExamSectionCardProps) {
   const { t, i18n } = useTranslation();
   const status = getSectionStatus(section.startAt, section.duration);
-  const startDate = new Date(section.startAt);
   const sectionTitle =
     section.sectionName ??
     t('common.formats.sectionId', { id: section.sectionId });
@@ -76,15 +76,7 @@ export function ExamSectionCard({
           <div className="flex items-center justify-between">
             <span className="text-gray-400">{t('common.fields.startAt')}:</span>
             <span className="font-semibold text-gray-900">
-              {startDate.toLocaleDateString(i18n.resolvedLanguage, {
-                month: 'short',
-                day: 'numeric',
-              })}{' '}
-              •{' '}
-              {startDate.toLocaleTimeString(i18n.resolvedLanguage, {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
+              {formatDateTime(section.startAt, i18n.resolvedLanguage)}
             </span>
           </div>
 
