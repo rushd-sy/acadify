@@ -16,6 +16,7 @@ import {
 import { ExamSectionMapper } from '../mappers/exam-section.mapper';
 import { SectionRepository } from '../../section/data/section.repository';
 import { ExamSectionNotFoundError } from '../domain/exam.errors';
+import { NotificationEventPublisher } from '../../notification/events';
 
 @Injectable()
 export class ExamService {
@@ -24,6 +25,7 @@ export class ExamService {
     private readonly mapper: ExamMapper,
     private readonly examSectionMapper: ExamSectionMapper,
     private readonly sectionRepository: SectionRepository,
+    private readonly notificationEventPublisher: NotificationEventPublisher,
   ) {}
 
   async findAll(): Promise<ExamDto[]> {
@@ -40,10 +42,32 @@ export class ExamService {
   }
 
   async deleteExam(id: number, actionById: number): Promise<void> {
+    const exam = await this.repository.findByIdWithSections(id);
+    if (!exam) {
+      throw new NotFoundException(`Exam with ID: ${id} not found`);
+    }
+
+    const sectionIds = exam.examSections.map((section) => section.sectionId);
+    const recipientUserIds =
+      await this.sectionRepository.findActiveRecipientUserIdsBySectionIds(
+        sectionIds,
+        exam.curriculumId,
+      );
+
     const isDeleted = await this.repository.deleteById(id, actionById);
     if (!isDeleted) {
       throw new NotFoundException(`Exam with ID: ${id} not found`);
     }
+
+    await this.notificationEventPublisher.publishExamDeleted({
+      examId: exam.id,
+      examTitle: exam.title,
+      examDate: exam.date.toISOString(),
+      curriculumId: exam.curriculumId ?? null,
+      sectionIds,
+      recipientUserIds,
+      actorUserId: actionById,
+    });
   }
 
   async createExam(
@@ -117,6 +141,22 @@ export class ExamService {
       updateExamDto,
       actionById,
     );
+
+    const changedFields = Object.entries(updateExamDto)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+
+    await this.notificationEventPublisher.publishExamUpdated({
+      examId: updatedExam.id,
+      examTitle: updatedExam.title,
+      examDate: updatedExam.date.toISOString(),
+      curriculumId: updatedExam.curriculumId ?? null,
+      minScore: updatedExam.minScore,
+      maxScore: updatedExam.maxScore,
+      changedFields,
+      actorUserId: actionById,
+    });
+
     return this.mapper.toDto(updatedExam);
   }
 
@@ -152,6 +192,20 @@ export class ExamService {
     const createdExamSections =
       await this.repository.addSectionsToExam(examSections);
 
+    await this.notificationEventPublisher.publishExamSectionAssigned({
+      examId: exam.id,
+      examTitle: exam.title,
+      examDate: exam.date.toISOString(),
+      curriculumId: exam.curriculumId ?? null,
+      sections: createdExamSections.map((examSection) => ({
+        sectionId: examSection.sectionId,
+        sectionName: examSection.sectionName ?? null,
+        startAt: examSection.startAt.toISOString(),
+        duration: examSection.duration,
+      })),
+      actorUserId: actionById,
+    });
+
     return createdExamSections.map((examSection) =>
       this.examSectionMapper.toDto(examSection),
     );
@@ -181,6 +235,12 @@ export class ExamService {
       throw new NotFoundException(`Exam with ID: ${examId} not found`);
     }
 
+    const recipientUserIds =
+      await this.sectionRepository.findActiveRecipientUserIdsBySectionIds(
+        [sectionId],
+        exam.curriculumId,
+      );
+
     const isRemoved = await this.repository.removeSectionFromExam(
       examId,
       sectionId,
@@ -190,5 +250,15 @@ export class ExamService {
     if (!isRemoved) {
       throw new ExamSectionNotFoundError(examId, sectionId);
     }
+
+    await this.notificationEventPublisher.publishExamSectionRemoved({
+      examId: exam.id,
+      examTitle: exam.title,
+      examDate: exam.date.toISOString(),
+      curriculumId: exam.curriculumId ?? null,
+      sectionId,
+      recipientUserIds,
+      actorUserId: actionById,
+    });
   }
 }

@@ -7,12 +7,14 @@ import type {
   UpdateTeacherDto,
 } from 'dtos';
 import { TeacherRepository } from '../data/teacher.repository';
+import { NotificationEventPublisher } from '../../notification/events';
 
 @Injectable()
 export class TeacherService {
   constructor(
     private repository: TeacherRepository,
     private mapper: TeacherMapper,
+    private readonly notificationEventPublisher: NotificationEventPublisher,
   ) {}
 
   async createTeacher(
@@ -25,6 +27,15 @@ export class TeacherService {
       teacherDomain,
       actionById,
     );
+
+    await this.notificationEventPublisher.publishTeacherCreated({
+      teacherId: createdTeacher.user.id,
+      firstName: createdTeacher.user.firstName,
+      lastName: createdTeacher.user.lastName,
+      email: createdTeacher.user.email,
+      degree: createdTeacher.degree,
+      actorUserId: actionById,
+    });
 
     return this.mapper.toTeacherDto(createdTeacher);
   }

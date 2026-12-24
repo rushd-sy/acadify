@@ -6,9 +6,10 @@ import { SectionDtoMapper } from './mappers/section.dto.mapper';
 import { SectionPersistenceMapper } from './mappers/section.persistence.mapper';
 import { SectionRepository } from './data/section.repository';
 import { StudentModule } from '../student/student.module';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  imports: [StudentModule],
+  imports: [StudentModule, NotificationModule],
   controllers: [SectionController],
   providers: [
     SectionDomainMapper,
