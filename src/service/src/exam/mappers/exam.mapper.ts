@@ -50,12 +50,7 @@ export class ExamMapper {
       date: exam.date,
       documentUrl: exam.documentUrl ?? undefined,
       curriculumId: exam.curriculumId ?? undefined,
-      curriculum: exam.curriculum
-        ? {
-            id: exam.curriculum.id,
-            name: exam.curriculum.name,
-          }
-        : undefined,
+      curriculum: exam.curriculum ?? undefined,
       minScore: exam.minScore,
       maxScore: exam.maxScore,
       createdBy: exam.createdBy,
@@ -74,14 +69,7 @@ export class ExamMapper {
       date: examDomain.date,
       documentUrl: examDomain.documentUrl,
       curriculumId: examDomain.curriculumId,
-      ...(examDomain.curriculum
-        ? {
-            curriculum: {
-              id: examDomain.curriculum.id,
-              name: examDomain.curriculum.name,
-            },
-          }
-        : {}),
+      curriculum: examDomain.curriculum,
       minScore: examDomain.minScore,
       maxScore: examDomain.maxScore,
     };

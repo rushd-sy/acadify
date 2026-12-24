@@ -50,7 +50,7 @@ export class ExamService {
     createExamDto: CreateExamDto,
     actionById: number,
   ): Promise<ExamDto> {
-    if (createExamDto.curriculumId !== undefined) {
+    if (createExamDto.curriculumId != null) {
       const isCurriculumActive = await this.repository.isCurriculumActive(
         createExamDto.curriculumId,
       );

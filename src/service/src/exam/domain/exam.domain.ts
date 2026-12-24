@@ -2,7 +2,7 @@ import {
   DuplicateExamSectionError,
   InvalidExamScoreRangeError,
 } from './exam.errors';
-import { TraceableDomain } from '../../utils/traceable.domain';
+import { TraceableDomain } from 'src/utils/traceable.domain';
 import { ExamSection } from './exam-section.entity';
 
 export interface ExamCurriculumInfo {
