@@ -16,7 +16,6 @@ import {
   TelegramIntegrationNotConfiguredError,
   TelegramNotConnectedError,
 } from '../domain/notification.errors';
-import { TelegramConnectionDomain } from '../domain/telegram-connection.domain';
 import { TelegramConnectionMapper } from '../mappers/telegram-connection.mapper';
 
 const RAW_TOKEN_BYTE_LENGTH = 32;
@@ -24,14 +23,26 @@ const VALID_START_TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,64}$/;
 const START_COMMAND_PATTERN = /^\/start(?:@([A-Za-z0-9_]+))?(?:\s+(.+))?$/s;
 
 export const TELEGRAM_MESSAGES = {
-  WELCOME_WITHOUT_TOKEN:
+  WELCOME_WITHOUT_TOKEN: [
     'Welcome to Acadify Notifications! To link your account, open Notification Settings in Acadify and click "Connect Telegram".',
-  LINK_SUCCESS:
+    'مرحباً بك في إشعارات Acadify! لربط حسابك، افتح إعدادات الإشعارات في Acadify واضغط على "ربط Telegram".',
+  ].join('\n\n'),
+  LINK_SUCCESS: [
     'Your Acadify account has been successfully connected to Telegram. You will now receive notifications here.',
-  INVALID_OR_EXPIRED_TOKEN:
+    'تم ربط حسابك في Acadify بتيليجرام بنجاح. ستصلك الإشعارات هنا من الآن.',
+  ].join('\n\n'),
+  INVALID_OR_EXPIRED_TOKEN: [
     'This linking link is invalid or has expired. Please generate a new link from Acadify Notification Settings.',
-  ALREADY_LINKED_TO_OTHER_ACCOUNT:
+    'رابط الربط هذا غير صالح أو منتهي الصلاحية. يرجى إنشاء رابط جديد من إعدادات الإشعارات في Acadify.',
+  ].join('\n\n'),
+  ALREADY_LINKED_TO_OTHER_ACCOUNT: [
     'This Telegram account is already linked to another Acadify account. Please disconnect it from the other account first.',
+    'حساب تيليجرام هذا مرتبط بالفعل بحساب Acadify آخر. يرجى فكّ الارتباط من الحساب الآخر أولاً.',
+  ].join('\n\n'),
+  CONCURRENT_LINK_CONFLICT: [
+    'Could not complete linking because another linking request ran at the same time. Please check your Notification Settings in Acadify or generate a new link.',
+    'تعذّر إكمال الربط بسبب تنفيذ طلب ربط آخر في الوقت نفسه. يرجى التحقق من إعدادات الإشعارات في Acadify أو إنشاء رابط جديد.',
+  ].join('\n\n'),
 } as const;
 
 export function generateRawTelegramLinkToken(): string {
@@ -115,16 +126,6 @@ export class TelegramLinkingService {
     return this.mapper.toSettingsDto(updated);
   }
 
-  async getActiveDeliverableConnection(
-    userId: number,
-  ): Promise<TelegramConnectionDomain | null> {
-    const connection = await this.repository.findActiveByUserId(userId);
-    if (!connection || !connection.isEnabled) {
-      return null;
-    }
-    return connection;
-  }
-
   async handleWebhookUpdate(update: TelegramWebhookUpdateDto): Promise<void> {
     const message = update.message;
     if (!message || typeof message.text !== 'string') {
@@ -189,6 +190,14 @@ export class TelegramLinkingService {
       await this.sendSafeReply(
         chatId,
         TELEGRAM_MESSAGES.ALREADY_LINKED_TO_OTHER_ACCOUNT,
+      );
+      return;
+    }
+
+    if (result.status === 'CONCURRENT_LINK_CONFLICT') {
+      await this.sendSafeReply(
+        chatId,
+        TELEGRAM_MESSAGES.CONCURRENT_LINK_CONFLICT,
       );
       return;
     }

@@ -5,7 +5,6 @@ import {
   NotificationDomainError,
   NotificationNotFoundError,
   NotificationRecipientNotFoundError,
-  TelegramAccountAlreadyLinkedError,
   TelegramIntegrationNotConfiguredError,
   TelegramNotConnectedError,
 } from '../domain/notification.errors';
@@ -25,11 +24,7 @@ export class NotificationDomainExceptionFilter implements ExceptionFilter<Notifi
       return;
     }
 
-    if (
-      exception instanceof DuplicateNotificationError ||
-      exception instanceof TelegramAccountAlreadyLinkedError ||
-      exception instanceof TelegramNotConnectedError
-    ) {
+    if (exception instanceof DuplicateNotificationError) {
       response.status(409).json({
         statusCode: 409,
         message: exception.message,
@@ -40,7 +35,8 @@ export class NotificationDomainExceptionFilter implements ExceptionFilter<Notifi
 
     if (
       exception instanceof NotificationNotFoundError ||
-      exception instanceof NotificationRecipientNotFoundError
+      exception instanceof NotificationRecipientNotFoundError ||
+      exception instanceof TelegramNotConnectedError
     ) {
       response.status(404).json({
         statusCode: 404,

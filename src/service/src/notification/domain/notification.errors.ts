@@ -32,14 +32,6 @@ export class TelegramNotConnectedError extends NotificationDomainError {
   }
 }
 
-export class TelegramAccountAlreadyLinkedError extends NotificationDomainError {
-  constructor() {
-    super(
-      'This Telegram account is already linked to another Acadify account.',
-    );
-  }
-}
-
 export class TelegramIntegrationNotConfiguredError extends NotificationDomainError {
   constructor(
     message = 'Telegram bot integration is not configured on the server.',

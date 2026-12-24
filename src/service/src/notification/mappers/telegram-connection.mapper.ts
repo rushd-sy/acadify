@@ -14,7 +14,6 @@ export class TelegramConnectionMapper {
       telegramUsername: record.telegramUsername,
       telegramFirstName: record.telegramFirstName,
       isEnabled: record.isEnabled,
-      connectedAt: record.connectedAt,
       createdBy: record.createdBy,
       createdAt: record.createdAt,
       updatedBy: record.updatedBy ?? undefined,
@@ -39,7 +38,7 @@ export class TelegramConnectionMapper {
       telegramConnected: true,
       telegramEnabled: connection.isEnabled,
       telegramUsername: connection.telegramUsername,
-      connectedAt: connection.connectedAt,
+      connectedAt: connection.createdAt,
     };
   }
 }

@@ -31,6 +31,9 @@ export type TelegramLinkConsumptionResult =
     }
   | {
       status: 'TELEGRAM_ALREADY_LINKED';
+    }
+  | {
+      status: 'CONCURRENT_LINK_CONFLICT';
     };
 
 @Injectable()
@@ -85,6 +88,7 @@ export class TelegramConnectionRepository {
     input: ConsumeTelegramLinkTokenInput,
   ): Promise<TelegramLinkConsumptionResult> {
     const now = input.now ?? new Date();
+    let attemptedUserId: number | null = null;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -111,7 +115,6 @@ export class TelegramConnectionRepository {
             tokenHash: input.tokenHash,
           },
           select: {
-            id: true,
             userId: true,
             user: {
               select: {
@@ -126,10 +129,7 @@ export class TelegramConnectionRepository {
           return { status: 'INVALID_OR_EXPIRED' } as const;
         }
 
-        await tx.telegramLinkToken.update({
-          where: { id: tokenRecord.id },
-          data: { updatedBy: tokenRecord.userId },
-        });
+        attemptedUserId = tokenRecord.userId;
 
         const conflictingConnection = await tx.telegramConnection.findFirst({
           where: {
@@ -169,29 +169,15 @@ export class TelegramConnectionRepository {
           },
         });
 
-        const domainDraft = TelegramConnectionDomain.create(
-          {
-            userId: tokenRecord.userId,
-            telegramUserId: input.telegramUserId,
-            telegramChatId: input.telegramChatId,
-            telegramUsername: input.telegramUsername,
-            telegramFirstName: input.telegramFirstName,
-            isEnabled: true,
-            connectedAt: now,
-          },
-          tokenRecord.userId,
-        );
-
         const created = await tx.telegramConnection.create({
           data: {
-            userId: domainDraft.userId,
-            telegramUserId: domainDraft.telegramUserId,
-            telegramChatId: domainDraft.telegramChatId,
-            telegramUsername: domainDraft.telegramUsername,
-            telegramFirstName: domainDraft.telegramFirstName,
-            isEnabled: domainDraft.isEnabled,
-            connectedAt: domainDraft.connectedAt,
-            createdBy: domainDraft.createdBy,
+            userId: tokenRecord.userId,
+            telegramUserId: input.telegramUserId.trim(),
+            telegramChatId: input.telegramChatId.trim(),
+            telegramUsername: input.telegramUsername?.trim() || null,
+            telegramFirstName: input.telegramFirstName?.trim() || null,
+            isEnabled: true,
+            createdBy: tokenRecord.userId,
           },
         });
 
@@ -205,8 +191,7 @@ export class TelegramConnectionRepository {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        // Concurrent transaction won the active unique index race on telegramUserId;
-        // ensure the single-use token remains consumed after the failed race.
+        // Ensure the single-use token stays consumed after the transaction rolls back.
         await this.prisma.telegramLinkToken.updateMany({
           where: {
             tokenHash: input.tokenHash,
@@ -217,11 +202,53 @@ export class TelegramConnectionRepository {
           },
         });
 
-        return { status: 'TELEGRAM_ALREADY_LINKED' };
+        return this.classifyUniqueConstraintRace(
+          error,
+          input.telegramUserId,
+          attemptedUserId,
+        );
       }
 
       throw error;
     }
+  }
+
+  private async classifyUniqueConstraintRace(
+    error: Prisma.PrismaClientKnownRequestError,
+    telegramUserId: string,
+    attemptedUserId: number | null,
+  ): Promise<TelegramLinkConsumptionResult> {
+    const rawTarget = error.meta?.target;
+    const targetText = Array.isArray(rawTarget)
+      ? rawTarget.join(',')
+      : typeof rawTarget === 'string'
+        ? rawTarget
+        : '';
+
+    if (targetText.includes('TelegramConnection_userId_active_key')) {
+      return { status: 'CONCURRENT_LINK_CONFLICT' };
+    }
+
+    if (targetText.includes('TelegramConnection_telegramUserId_active_key')) {
+      return { status: 'TELEGRAM_ALREADY_LINKED' };
+    }
+
+    const activeByTelegram = await this.prisma.telegramConnection.findFirst({
+      where: {
+        telegramUserId: telegramUserId.trim(),
+        archivedAt: null,
+      },
+      select: { userId: true },
+    });
+
+    if (
+      activeByTelegram &&
+      (attemptedUserId === null || activeByTelegram.userId !== attemptedUserId)
+    ) {
+      return { status: 'TELEGRAM_ALREADY_LINKED' };
+    }
+
+    return { status: 'CONCURRENT_LINK_CONFLICT' };
   }
 
   async findActiveByUserId(

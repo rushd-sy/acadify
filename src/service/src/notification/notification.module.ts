@@ -21,6 +21,6 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
     TelegramConnectionRepository,
     TelegramConnectionMapper,
   ],
-  exports: [NotificationService, TelegramLinkingService],
+  exports: [NotificationService],
 })
 export class NotificationModule {}
