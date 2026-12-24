@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { FeedbackFormFields } from '@/components/teacher-feedback/feedback-form-fields';
+import {
+  NO_CURRICULUM_VALUE,
+  useCurriculumOptions,
+} from '@/hooks/use-curriculum-options';
+import type { FeedbackSelectOption } from '@/hooks/use-curriculum-options';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -10,24 +16,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { getApiErrorMessage } from '@/lib/api-error.util';
-import { curriculumService } from '@/services/curriculum.service';
-import { studentService } from '@/services/student.service';
+import { sectionService } from '@/services/section.service';
 import { teacherFeedbackService } from '@/services/teacher-feedback.service';
 
-import type { CurriculumDto, StudentDto, TeacherFeedbackDto } from 'dtos';
-
-const NO_CURRICULUM_VALUE = '__none__';
+import type { TeacherFeedbackDto, UpdateFeedbackDto } from 'dtos';
 
 type EditFeedbackModalProps = {
   open: boolean;
@@ -77,33 +71,74 @@ function EditFeedbackModalContent({
   );
   const [summary, setSummary] = useState(() => feedback.summary);
 
-  const [students, setStudents] = useState<StudentDto[]>([]);
+  const [sectionStudents, setSectionStudents] = useState<
+    FeedbackSelectOption[]
+  >([]);
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
   const [studentsError, setStudentsError] = useState<string | null>(null);
-
-  const [curriculums, setCurriculums] = useState<CurriculumDto[]>([]);
-  const [isLoadingCurriculums, setIsLoadingCurriculums] = useState(false);
-  const [curriculumsError, setCurriculumsError] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const { curriculumOptions, isLoadingCurriculums, curriculumsError } =
+    useCurriculumOptions({
+      enabled: true,
+      fallbackCurriculumId: feedback.curriculumId,
+      fallbackCurriculumName: feedback.curriculumName,
+    });
+
   useEffect(() => {
     let isMounted = true;
 
-    const loadStudents = async () => {
+    const loadSameSectionStudents = async () => {
       try {
         setIsLoadingStudents(true);
         setStudentsError(null);
-        const data = await studentService.getAllStudents();
+
+        const sections = await sectionService.getAllSections();
+        const detailedSections = await Promise.all(
+          sections.map((section) => sectionService.getSectionById(section.id)),
+        );
+
+        const studentSections = detailedSections.filter((section) =>
+          section.students?.some(
+            (student) => student.studentId === feedback.studentId,
+          ),
+        );
+
+        const authorStudentSections = studentSections.filter((section) =>
+          section.teachers?.some(
+            (teacher) => teacher.teacherId === feedback.generatedBy,
+          ),
+        );
+
+        const relevantSections =
+          authorStudentSections.length > 0
+            ? authorStudentSections
+            : studentSections;
+
+        const uniqueStudents = new Map<number, FeedbackSelectOption>();
+        for (const section of relevantSections) {
+          for (const student of section.students ?? []) {
+            if (!uniqueStudents.has(student.studentId)) {
+              uniqueStudents.set(student.studentId, {
+                id: student.studentId,
+                name: `${student.studentFirstName} ${student.studentLastName}`,
+              });
+            }
+          }
+        }
 
         if (isMounted) {
-          setStudents(data);
+          setSectionStudents(Array.from(uniqueStudents.values()));
         }
       } catch (err) {
-        console.error('Failed to load students for feedback edit:', err);
+        console.error(
+          'Failed to load section students for feedback edit:',
+          err,
+        );
         if (isMounted) {
-          setStudentsError(t('pages.feedback.failedLoadStudents'));
+          setStudentsError(t('forms.feedback.failedLoadStudents'));
         }
       } finally {
         if (isMounted) {
@@ -112,73 +147,37 @@ function EditFeedbackModalContent({
       }
     };
 
-    const loadCurriculums = async () => {
-      try {
-        setIsLoadingCurriculums(true);
-        setCurriculumsError(null);
-        const data = await curriculumService.getAllCurriculums();
-
-        if (isMounted) {
-          setCurriculums(data);
-        }
-      } catch (err) {
-        console.error('Failed to load curriculums for feedback edit:', err);
-        if (isMounted) {
-          setCurriculumsError(t('pages.sections.failedLoadCurriculums'));
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingCurriculums(false);
-        }
-      }
-    };
-
-    void loadStudents();
-    void loadCurriculums();
+    void loadSameSectionStudents();
 
     return () => {
       isMounted = false;
     };
-  }, [t]);
+  }, [feedback.generatedBy, feedback.studentId, t]);
 
   const studentOptions = useMemo(() => {
-    const mapped = students.map((student) => ({
-      id: student.userId,
-      name: `${student.firstName} ${student.lastName}`,
-    }));
+    const options = [...sectionStudents];
 
-    if (
-      feedback &&
-      !mapped.some((student) => student.id === feedback.studentId)
-    ) {
-      mapped.unshift({
+    if (!options.some((student) => student.id === feedback.studentId)) {
+      options.unshift({
         id: feedback.studentId,
         name: `${feedback.student.firstName} ${feedback.student.lastName}`,
       });
     }
 
-    return mapped;
-  }, [students, feedback]);
+    return options;
+  }, [sectionStudents, feedback]);
 
-  const curriculumOptions = useMemo(() => {
-    const mapped = curriculums.map((curriculum) => ({
-      id: curriculum.id,
-      name: curriculum.name,
-    }));
+  const trimmedSummary = summary.trim();
+  const parsedStudentId = Number(studentId);
+  const parsedCurriculumId =
+    curriculumId !== NO_CURRICULUM_VALUE ? Number(curriculumId) : null;
 
-    if (
-      feedback?.curriculumId != null &&
-      feedback.curriculumName &&
-      !mapped.some((curriculum) => curriculum.id === feedback.curriculumId)
-    ) {
-      mapped.unshift({
-        id: feedback.curriculumId,
-        name: feedback.curriculumName,
-      });
-    }
-
-    return mapped;
-  }, [curriculums, feedback]);
+  const isStudentChanged = parsedStudentId !== feedback.studentId;
+  const isCurriculumChanged =
+    parsedCurriculumId !== (feedback.curriculumId ?? null);
+  const isSummaryChanged = trimmedSummary !== feedback.summary;
+  const hasChanges =
+    isStudentChanged || isCurriculumChanged || isSummaryChanged;
 
   const handleClose = () => {
     if (isSubmitting) {
@@ -190,15 +189,24 @@ function EditFeedbackModalContent({
 
   const handleSubmit = async () => {
     if (!studentId) {
-      setFormError(t('pages.sections.studentRequired'));
+      setFormError(t('forms.feedback.studentRequired'));
       return;
     }
 
-    const trimmedSummary = summary.trim();
     if (!trimmedSummary) {
-      setFormError(t('pages.sections.summaryRequired'));
+      setFormError(t('forms.feedback.summaryRequired'));
       return;
     }
+
+    if (!hasChanges) {
+      return;
+    }
+
+    const payload: UpdateFeedbackDto = {
+      ...(isStudentChanged ? { studentId: parsedStudentId } : {}),
+      ...(isCurriculumChanged ? { curriculumId: parsedCurriculumId } : {}),
+      ...(isSummaryChanged ? { summary: trimmedSummary } : {}),
+    };
 
     try {
       setIsSubmitting(true);
@@ -206,21 +214,13 @@ function EditFeedbackModalContent({
 
       const updatedFeedback = await teacherFeedbackService.updateFeedback(
         feedback.id,
-        {
-          studentId: Number(studentId),
-          curriculumId:
-            curriculumId && curriculumId !== NO_CURRICULUM_VALUE
-              ? Number(curriculumId)
-              : null,
-          summary: trimmedSummary,
-        },
+        payload,
       );
 
       onUpdateSuccess(updatedFeedback);
-      onClose();
     } catch (err) {
       console.error('Failed to update teacher feedback:', err);
-      setFormError(getApiErrorMessage(err) ?? t('pages.feedback.failedUpdate'));
+      setFormError(getApiErrorMessage(err) ?? t('forms.feedback.failedUpdate'));
     } finally {
       setIsSubmitting(false);
     }
@@ -237,108 +237,39 @@ function EditFeedbackModalContent({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('pages.feedback.editTitle')}</DialogTitle>
+          <DialogTitle>{t('forms.feedback.updateTitle')}</DialogTitle>
           <DialogDescription>
-            {t('pages.feedback.editDescription')}
+            {t('forms.feedback.updateDescription')}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="edit-feedback-student">
-              {t('common.fields.student')}
-            </Label>
-            <Select
-              value={studentId}
-              onValueChange={(value) => {
-                setStudentId(value);
-                if (formError) {
-                  setFormError(null);
-                }
-              }}
-              disabled={isLoadingStudents || isSubmitting}
-            >
-              <SelectTrigger id="edit-feedback-student" className="w-full">
-                <SelectValue
-                  placeholder={
-                    isLoadingStudents
-                      ? t('common.loading')
-                      : t('pages.sections.selectStudent')
-                  }
-                />
-              </SelectTrigger>
-
-              <SelectContent>
-                {studentOptions.map((student) => (
-                  <SelectItem key={student.id} value={String(student.id)}>
-                    {student.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {studentsError && (
-              <p className="text-sm text-destructive">{studentsError}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit-feedback-curriculum">
-              {t('pages.sections.curriculumOptional')}
-            </Label>
-            <Select
-              value={curriculumId}
-              onValueChange={setCurriculumId}
-              disabled={isLoadingCurriculums || isSubmitting}
-            >
-              <SelectTrigger id="edit-feedback-curriculum" className="w-full">
-                <SelectValue
-                  placeholder={
-                    isLoadingCurriculums
-                      ? t('common.loading')
-                      : t('pages.sections.selectCurriculum')
-                  }
-                />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value={NO_CURRICULUM_VALUE}>
-                  {t('pages.sections.generalFeedbackOption')}
-                </SelectItem>
-                {curriculumOptions.map((curriculum) => (
-                  <SelectItem key={curriculum.id} value={String(curriculum.id)}>
-                    {curriculum.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {curriculumsError && (
-              <p className="text-sm text-destructive">{curriculumsError}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit-feedback-summary">
-              {t('common.fields.summary')}
-            </Label>
-            <Textarea
-              id="edit-feedback-summary"
-              value={summary}
-              onChange={(event) => {
-                setSummary(event.target.value);
-                if (formError) {
-                  setFormError(null);
-                }
-              }}
-              placeholder={t('pages.sections.summaryPlaceholder')}
-              disabled={isSubmitting}
-              rows={4}
-            />
-          </div>
-
-          {formError && <p className="text-sm text-destructive">{formError}</p>}
-        </div>
+        <FeedbackFormFields
+          idPrefix="edit-feedback"
+          studentId={studentId}
+          onStudentChange={(value) => {
+            setStudentId(value);
+            if (formError) {
+              setFormError(null);
+            }
+          }}
+          studentOptions={studentOptions}
+          isLoadingStudents={isLoadingStudents}
+          studentsError={studentsError}
+          curriculumId={curriculumId}
+          onCurriculumChange={setCurriculumId}
+          curriculumOptions={curriculumOptions}
+          isLoadingCurriculums={isLoadingCurriculums}
+          curriculumsError={curriculumsError}
+          summary={summary}
+          onSummaryChange={(value) => {
+            setSummary(value);
+            if (formError) {
+              setFormError(null);
+            }
+          }}
+          formError={formError}
+          isSubmitting={isSubmitting}
+        />
 
         <DialogFooter>
           <Button
@@ -353,7 +284,9 @@ function EditFeedbackModalContent({
           <Button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={isSubmitting || !studentId || !summary.trim()}
+            disabled={
+              isSubmitting || !studentId || !trimmedSummary || !hasChanges
+            }
           >
             {isSubmitting ? <Spinner /> : t('common.actions.save')}
           </Button>

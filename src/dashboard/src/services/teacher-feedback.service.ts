@@ -30,6 +30,10 @@ class TeacherFeedbackService {
     );
     return response.data;
   }
+
+  async deleteFeedback(id: number): Promise<void> {
+    await api.delete(`${this.baseUrl}/${id}`);
+  }
 }
 
 export const teacherFeedbackService = new TeacherFeedbackService();

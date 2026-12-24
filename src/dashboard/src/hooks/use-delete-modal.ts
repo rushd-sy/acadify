@@ -1,10 +1,18 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function useDeleteModal<T>(errorMessageOverride?: string) {
+type UseDeleteModalOptions = {
+  resolveErrorMessage?: (error: unknown) => string | undefined;
+};
+
+export function useDeleteModal<T>(
+  errorMessageOverride?: string,
+  options?: UseDeleteModalOptions,
+) {
   const { t } = useTranslation();
   const errorMessage =
     errorMessageOverride ?? t('common.messages.failedDelete');
+  const resolveErrorMessage = options?.resolveErrorMessage;
   const [itemToDelete, setItemToDelete] = useState<T | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
@@ -36,7 +44,7 @@ export function useDeleteModal<T>(errorMessageOverride?: string) {
         deleteSuccessful = true;
       } catch (error) {
         console.error('Delete action failed:', error);
-        setDeleteError(errorMessage);
+        setDeleteError(resolveErrorMessage?.(error) ?? errorMessage);
       } finally {
         setIsDeleting(false);
       }
@@ -46,7 +54,7 @@ export function useDeleteModal<T>(errorMessageOverride?: string) {
         closeDeleteModal();
       }
     },
-    [itemToDelete, closeDeleteModal, errorMessage],
+    [itemToDelete, closeDeleteModal, errorMessage, resolveErrorMessage],
   );
 
   return {
