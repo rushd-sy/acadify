@@ -5,6 +5,9 @@ import {
   NotificationDomainError,
   NotificationNotFoundError,
   NotificationRecipientNotFoundError,
+  TelegramAccountAlreadyLinkedError,
+  TelegramIntegrationNotConfiguredError,
+  TelegramNotConnectedError,
 } from '../domain/notification.errors';
 
 @Catch(NotificationDomainError)
@@ -13,7 +16,20 @@ export class NotificationDomainExceptionFilter implements ExceptionFilter<Notifi
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
-    if (exception instanceof DuplicateNotificationError) {
+    if (exception instanceof TelegramIntegrationNotConfiguredError) {
+      response.status(503).json({
+        statusCode: 503,
+        message: exception.message,
+        error: 'Service Unavailable',
+      });
+      return;
+    }
+
+    if (
+      exception instanceof DuplicateNotificationError ||
+      exception instanceof TelegramAccountAlreadyLinkedError ||
+      exception instanceof TelegramNotConnectedError
+    ) {
       response.status(409).json({
         statusCode: 409,
         message: exception.message,
