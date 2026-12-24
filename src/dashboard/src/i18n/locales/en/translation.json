@@ -295,7 +295,12 @@
       "search": "Search by student, author, or summary...",
       "details": "Teacher Feedback Details",
       "invalidId": "Invalid feedback ID.",
-      "detailsPlaceholder": "Details view for feedback #{{id}} is ready for implementation."
+      "detailsPlaceholder": "Details view for feedback #{{id}} is ready for implementation.",
+      "deleteConfirmation": "Are you sure you want to delete the feedback for {{student}}?",
+      "deleteSuccess": "Teacher feedback deleted successfully.",
+      "forbiddenDelete": "You are not authorized to delete this feedback.",
+      "notFoundDelete": "This feedback entry was not found or has already been deleted.",
+      "failedDelete": "Failed to delete teacher feedback. Please try again later."
     },
     "error": {
       "notFound": "Page not found (404)."

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   ParseIntPipe,
   Put,
@@ -48,5 +49,13 @@ export class TeacherFeedbackController {
     @Req() req: AuthenticatedRequest,
   ): Promise<TeacherFeedbackDto> {
     return this.teacherFeedbackService.update(id, dto, req.user.id);
+  }
+
+  @Delete(':id')
+  delete(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.teacherFeedbackService.delete(id, req.user.id);
   }
 }
