@@ -7,7 +7,6 @@ CREATE TABLE "TelegramConnection" (
     "telegramUsername" TEXT,
     "telegramFirstName" TEXT,
     "isEnabled" BOOLEAN NOT NULL DEFAULT true,
-    "connectedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdBy" INTEGER NOT NULL,
     "updatedAt" TIMESTAMP(3),
@@ -33,12 +32,6 @@ CREATE TABLE "TelegramLinkToken" (
     CONSTRAINT "TelegramLinkToken_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE INDEX "TelegramConnection_userId_archivedAt_idx" ON "TelegramConnection"("userId", "archivedAt");
-
--- CreateIndex
-CREATE INDEX "TelegramConnection_telegramUserId_archivedAt_idx" ON "TelegramConnection"("telegramUserId", "archivedAt");
-
 -- Active-only unique indexes:
 -- 1) At most one active Telegram connection per Acadify user.
 -- 2) A Telegram account cannot be actively linked to multiple Acadify accounts,
@@ -56,9 +49,6 @@ CREATE UNIQUE INDEX "TelegramLinkToken_tokenHash_key" ON "TelegramLinkToken"("to
 
 -- CreateIndex
 CREATE INDEX "TelegramLinkToken_userId_archivedAt_consumedAt_idx" ON "TelegramLinkToken"("userId", "archivedAt", "consumedAt");
-
--- CreateIndex
-CREATE INDEX "TelegramLinkToken_expiresAt_idx" ON "TelegramLinkToken"("expiresAt");
 
 -- AddForeignKey
 ALTER TABLE "TelegramConnection" ADD CONSTRAINT "TelegramConnection_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

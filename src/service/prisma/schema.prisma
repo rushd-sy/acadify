@@ -248,15 +248,16 @@ model Notification {
   @@index([telegramStatus, createdAt])
 }
 
+// Active-only partial unique indexes on ("userId") and ("telegramUserId") WHERE "archivedAt" IS NULL
+// are enforced in migration 20261223230800_add_telegram_integration because Prisma schema cannot express partial uniques.
 model TelegramConnection {
-  id                Int      @id @default(autoincrement())
+  id                Int     @id @default(autoincrement())
   userId            Int
   telegramUserId    String
   telegramChatId    String
   telegramUsername  String?
   telegramFirstName String?
-  isEnabled         Boolean  @default(true)
-  connectedAt       DateTime @default(now())
+  isEnabled         Boolean @default(true)
 
   user User @relation(fields: [userId], references: [id])
 
@@ -265,9 +266,6 @@ model TelegramConnection {
   updatedAt  DateTime? @updatedAt
   updatedBy  Int?
   archivedAt DateTime?
-
-  @@index([userId, archivedAt])
-  @@index([telegramUserId, archivedAt])
 }
 
 model TelegramLinkToken {
@@ -286,5 +284,4 @@ model TelegramLinkToken {
   archivedAt DateTime?
 
   @@index([userId, archivedAt, consumedAt])
-  @@index([expiresAt])
 }
