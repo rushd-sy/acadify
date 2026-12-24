@@ -19,6 +19,7 @@ import AddStudentsMarksModal from '@/components/exam/add-students-marks-modal';
 import { useNumericParam } from '@/hooks/use-numeric-param';
 import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { examService } from '@/services/exam.service';
+import { formatDate } from '@/utils/date.util';
 import type { ExamDto, ExamSectionDto } from 'dtos';
 import AssignSectionsModal from '@/components/exam/assign-sections.modal';
 import { useTranslation } from 'react-i18next';
@@ -211,11 +212,7 @@ export default function ExamDetailsPage() {
                 {t('common.fields.date')}
               </span>
               <span className="text-lg font-semibold">
-                {new Date(exam.date).toLocaleDateString(i18n.resolvedLanguage, {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                })}
+                {formatDate(exam.date, i18n.resolvedLanguage)}
               </span>
             </div>
 

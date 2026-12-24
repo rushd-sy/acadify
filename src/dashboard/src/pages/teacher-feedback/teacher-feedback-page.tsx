@@ -14,25 +14,10 @@ import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { getApiErrorMessage } from '@/lib/api-error.util';
 import { useAuth } from '@/providers/auth.context';
 import { teacherFeedbackService } from '@/services/teacher-feedback.service';
+import { formatDateTime } from '@/utils/date.util';
 
 import type { TeacherFeedbackDto } from 'dtos';
 import { useTranslation } from 'react-i18next';
-
-function formatFeedbackDate(value: Date | string, language?: string): string {
-  const date = new Date(value);
-
-  if (!Number.isFinite(date.getTime())) {
-    return '—';
-  }
-
-  return date.toLocaleString(language, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function getDeleteFeedbackErrorMessage(
   error: unknown,
@@ -52,7 +37,6 @@ function getDeleteFeedbackErrorMessage(
 
   return t('pages.feedback.failedDelete');
 }
-
 export default function TeacherFeedbackPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -198,7 +182,7 @@ export default function TeacherFeedbackPage() {
       accessorKey: 'createdAt',
       cell: (entry) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {formatFeedbackDate(entry.createdAt, i18n.resolvedLanguage)}
+          {formatDateTime(entry.createdAt, i18n.resolvedLanguage)}
         </span>
       ),
     },
