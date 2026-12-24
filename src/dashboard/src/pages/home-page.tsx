@@ -5,7 +5,7 @@ export default function HomePage() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] p-8 w-full">
+    <div className="flex flex-col items-center justify-center min-h-[80vh] w-full">
       <Card className="w-full max-w-3xl text-center shadow-sm border-gray-100">
         <CardHeader className="pb-4">
           <CardTitle className="text-4xl font-bold text-gray-900 tracking-tight">

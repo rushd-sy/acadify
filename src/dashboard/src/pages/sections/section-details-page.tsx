@@ -260,7 +260,7 @@ export default function SectionDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Spinner />
       </div>
     );
@@ -268,7 +268,7 @@ export default function SectionDetailsPage() {
 
   if (error || !section) {
     return (
-      <div className="p-8 text-center text-destructive">
+      <div className="text-center text-destructive">
         {error || t('pages.sections.studentNotFound')}
       </div>
     );
@@ -365,7 +365,7 @@ export default function SectionDetailsPage() {
   ];
 
   return (
-    <div className="min-h-screen w-full bg-white p-8">
+    <div>
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{section.name}</h1>

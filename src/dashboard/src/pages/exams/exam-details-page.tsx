@@ -178,7 +178,7 @@ export default function ExamDetailsPage() {
 
   if (fetchError && !exam) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center p-8">
+      <div className="flex min-h-[60vh] flex-col items-center justify-center">
         <div className="text-center text-red-600">
           <p className="text-lg font-medium">{fetchError}</p>
           <Button
@@ -196,9 +196,9 @@ export default function ExamDetailsPage() {
   if (!exam) return null;
 
   return (
-    <div className="w-full p-8 space-y-8">
+    <div className="space-y-8">
       <Card className="border-0 shadow-none">
-        <CardHeader className="border-b bg-white pb-6 px-0">
+        <CardHeader className="border-b pb-6 px-0">
           <CardTitle className="mx-auto text-2xl font-bold">
             <h1>{exam.title}</h1>
           </CardTitle>
@@ -277,7 +277,7 @@ export default function ExamDetailsPage() {
       </Card>
 
       <Card className="border-0 shadow-none">
-        <CardHeader className="border-b bg-white p-6 sm:p-8 pb-6">
+        <CardHeader className="border-b p-6 sm:p-8 pb-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-2xl font-bold">

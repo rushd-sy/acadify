@@ -104,7 +104,7 @@ export default function CurriculumsPage() {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <PageHeader
         title={t('pages.curriculums.title')}
         description={t('pages.curriculums.description')}
