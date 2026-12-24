@@ -13,7 +13,6 @@ export interface TelegramApiErrorDetails {
   errorCode: number | null;
   description: string;
   retryAfterSeconds?: number | null;
-  cause?: unknown;
 }
 
 export class TelegramApiError extends TelegramError {
@@ -41,9 +40,5 @@ export class TelegramApiError extends TelegramError {
     this.isRateLimited = code === 429;
     this.isPermanent =
       code !== null && code >= 400 && code < 500 && code !== 429;
-
-    if (details.cause !== undefined) {
-      this.cause = details.cause;
-    }
   }
 }

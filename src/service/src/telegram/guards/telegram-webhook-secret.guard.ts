@@ -43,11 +43,7 @@ export class TelegramWebhookSecretGuard implements CanActivate {
       .update(expectedSecret, 'utf8')
       .digest();
 
-    const isMatch =
-      timingSafeEqual(providedDigest, expectedDigest) &&
-      headerValue.length === expectedSecret.length;
-
-    if (!isMatch) {
+    if (!timingSafeEqual(providedDigest, expectedDigest)) {
       throw new UnauthorizedException('Invalid Telegram webhook secret.');
     }
 
