@@ -15,6 +15,10 @@ class TeacherFeedbackService {
     const response = await api.post<TeacherFeedbackDto>(this.baseUrl, payload);
     return response.data;
   }
+
+  async deleteFeedback(id: number): Promise<void> {
+    await api.delete(`${this.baseUrl}/${id}`);
+  }
 }
 
 export const teacherFeedbackService = new TeacherFeedbackService();

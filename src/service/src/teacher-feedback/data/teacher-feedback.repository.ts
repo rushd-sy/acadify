@@ -98,6 +98,39 @@ export class TeacherFeedbackRepository {
     return curriculum !== null;
   }
 
+  async isTeacherActive(userId: number): Promise<boolean> {
+    const teacher = await this.prisma.teacher.findFirst({
+      where: {
+        userId,
+        archivedAt: null,
+        user: {
+          archivedAt: null,
+        },
+      },
+      select: {
+        userId: true,
+      },
+    });
+
+    return teacher !== null;
+  }
+
+  async deleteById(id: number, ownerUserId: number): Promise<boolean> {
+    const result = await this.prisma.feedback.updateMany({
+      where: {
+        id,
+        generatedBy: ownerUserId,
+        archivedAt: null,
+      },
+      data: {
+        archivedAt: new Date(),
+        updatedBy: ownerUserId,
+      },
+    });
+
+    return result.count > 0;
+  }
+
   async update(
     id: number,
     input: {

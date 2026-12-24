@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
+import { CheckCircle2, X } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import DeleteModal from '@/components/ui/delete-modal';
+import { RowActionsMenu } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/ui/page-header';
+import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { getApiErrorMessage } from '@/lib/api-error.util';
+import { useAuth } from '@/providers/auth.context';
 import { teacherFeedbackService } from '@/services/teacher-feedback.service';
 
 import type { TeacherFeedbackDto } from 'dtos';
@@ -29,6 +34,7 @@ function formatFeedbackDate(value: Date | string, language?: string): string {
 
 export default function TeacherFeedbackPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [feedbackEntries, setFeedbackEntries] = useState<TeacherFeedbackDto[]>(
     [],
   );
@@ -36,6 +42,18 @@ export default function TeacherFeedbackPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [retryCount, setRetryCount] = useState(0);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const {
+    itemToDelete: feedbackToDelete,
+    isDeleting,
+    deleteError,
+    openDeleteModal,
+    closeDeleteModal,
+    handleDelete,
+  } = useDeleteModal<TeacherFeedbackDto>(t('pages.feedback.failedDelete'), {
+    useApiErrorMessage: true,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -71,8 +89,26 @@ export default function TeacherFeedbackPage() {
   const handleRetry = () => {
     setIsLoading(true);
     setFetchError(null);
+    setSuccessMessage(null);
     setRetryCount((previous) => previous + 1);
   };
+
+  const handleConfirmDelete = async () => {
+    await handleDelete(
+      (entryToRemove) =>
+        teacherFeedbackService.deleteFeedback(entryToRemove.id),
+      (deletedEntry) => {
+        setFeedbackEntries((previous) =>
+          previous.filter((entry) => entry.id !== deletedEntry.id),
+        );
+        setSuccessMessage(t('pages.feedback.deleteSuccess'));
+      },
+    );
+  };
+
+  const hasOwnedFeedback = feedbackEntries.some(
+    (entry) => user?.id === entry.generatedBy,
+  );
 
   const columns: DataTableColumn<TeacherFeedbackDto>[] = [
     {
@@ -143,12 +179,55 @@ export default function TeacherFeedbackPage() {
         description={t('pages.feedback.description')}
       />
 
+      {successMessage && (
+        <div
+          role="status"
+          className="mt-4 flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+            <span>{successMessage}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSuccessMessage(null)}
+            aria-label={t('common.messages.close')}
+            className="ms-4 cursor-pointer text-emerald-700 hover:text-emerald-900"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
       <DataTable
         columns={columns}
         data={feedbackEntries}
         rowKey="id"
         isLoading={isLoading}
         loadingMessage={t('pages.feedback.loading')}
+        actions={
+          hasOwnedFeedback
+            ? (entry) =>
+                user?.id === entry.generatedBy ? (
+                  <RowActionsMenu
+                    label={t('common.messages.actionsFor', {
+                      name: `${entry.student.firstName} ${entry.student.lastName}`,
+                    })}
+                    items={[
+                      {
+                        label: t('common.actions.delete'),
+                        variant: 'destructive',
+                        onSelect: () => {
+                          setSuccessMessage(null);
+                          openDeleteModal(entry);
+                        },
+                      },
+                    ]}
+                  />
+                ) : null
+            : undefined
+        }
         error={
           fetchError ? (
             <div className="flex flex-col items-center justify-center gap-3 py-6">
@@ -198,6 +277,20 @@ export default function TeacherFeedbackPage() {
             );
           },
         }}
+      />
+
+      <DeleteModal
+        open={feedbackToDelete !== null}
+        title={t('common.messages.confirmDelete')}
+        message={t('pages.feedback.deleteConfirmation', {
+          student: feedbackToDelete
+            ? `${feedbackToDelete.student.firstName} ${feedbackToDelete.student.lastName}`
+            : '',
+        })}
+        onConfirm={handleConfirmDelete}
+        onClose={closeDeleteModal}
+        isLoading={isDeleting}
+        error={deleteError}
       />
     </div>
   );

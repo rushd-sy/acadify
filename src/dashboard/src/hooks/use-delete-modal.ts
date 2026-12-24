@@ -1,7 +1,15 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getApiErrorMessage } from '@/lib/api-error.util';
 
-export function useDeleteModal<T>(errorMessageOverride?: string) {
+type UseDeleteModalOptions = {
+  useApiErrorMessage?: boolean;
+};
+
+export function useDeleteModal<T>(
+  errorMessageOverride?: string,
+  options?: UseDeleteModalOptions,
+) {
   const { t } = useTranslation();
   const errorMessage =
     errorMessageOverride ?? t('common.messages.failedDelete');
@@ -36,7 +44,11 @@ export function useDeleteModal<T>(errorMessageOverride?: string) {
         deleteSuccessful = true;
       } catch (error) {
         console.error('Delete action failed:', error);
-        setDeleteError(errorMessage);
+        setDeleteError(
+          options?.useApiErrorMessage
+            ? (getApiErrorMessage(error) ?? errorMessage)
+            : errorMessage,
+        );
       } finally {
         setIsDeleting(false);
       }
@@ -46,7 +58,7 @@ export function useDeleteModal<T>(errorMessageOverride?: string) {
         closeDeleteModal();
       }
     },
-    [itemToDelete, closeDeleteModal, errorMessage],
+    [itemToDelete, closeDeleteModal, errorMessage, options?.useApiErrorMessage],
   );
 
   return {
