@@ -8,6 +8,7 @@
 | Depends on  | none                    |
 | Blocks      | UI-18 (soft)            |
 | Ships alone | Yes                     |
+| Assignee    | Adel                    |
 
 ## Brief
 
