@@ -213,15 +213,7 @@
       "teacherHasAllCurriculums": "This teacher is already assigned to all available curriculums.",
       "selectStudentDescription": "Select a student to add to this section.",
       "selectTeacherDescription": "Select a teacher and the curriculum they will teach in this section.",
-      "addFeedback": "Add Feedback",
-      "addFeedbackDescription": "Add academic feedback for a student in this section.",
-      "curriculumOptional": "Curriculum (Optional)",
-      "generalFeedbackOption": "General feedback (No curriculum)",
-      "summaryPlaceholder": "Write your feedback summary...",
-      "studentRequired": "Please select a student.",
-      "summaryRequired": "Summary is required.",
-      "failedLoadCurriculums": "Failed to load curriculums. Please try again.",
-      "failedAddFeedback": "Failed to submit feedback. Please try again."
+      "addFeedback": "Add Feedback"
     },
     "students": {
       "title": "Students",
@@ -296,6 +288,7 @@
       "details": "Teacher Feedback Details",
       "invalidId": "Invalid feedback ID.",
       "detailsPlaceholder": "Details view for feedback #{{id}} is ready for implementation.",
+      "updateSuccess": "Teacher feedback updated successfully.",
       "deleteConfirmation": "Are you sure you want to delete the feedback for {{student}}?",
       "deleteSuccess": "Teacher feedback deleted successfully.",
       "forbiddenDelete": "You are not authorized to delete this feedback.",
@@ -453,6 +446,23 @@
       "quickMarkRequired": "Enter a mark before saving.",
       "quickSave": "Save mark",
       "quickSaved": "Mark saved for {{name}}. Ready for the next student."
+    },
+    "feedback": {
+      "createTitle": "Add Feedback",
+      "createDescription": "Add academic feedback for a student in this section.",
+      "updateTitle": "Edit Feedback",
+      "updateDescription": "Update the academic feedback details and save your changes.",
+      "selectStudent": "Select a student",
+      "selectCurriculum": "Select a curriculum",
+      "curriculumOptional": "Curriculum (Optional)",
+      "generalFeedbackOption": "General feedback (No curriculum)",
+      "summaryPlaceholder": "Write your feedback summary...",
+      "studentRequired": "Please select a student.",
+      "summaryRequired": "Summary is required.",
+      "failedLoadStudents": "Failed to load section students. Please try again.",
+      "failedLoadCurriculums": "Failed to load curriculums. Please try again.",
+      "failedCreate": "Failed to submit feedback. Please try again.",
+      "failedUpdate": "Failed to update feedback. Please try again."
     }
   }
 }

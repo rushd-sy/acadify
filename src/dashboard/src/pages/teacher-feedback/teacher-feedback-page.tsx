@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { CheckCircle2, X } from 'lucide-react';
 
+import EditFeedbackModal from '@/components/teacher-feedback/edit-feedback-modal';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -58,6 +59,8 @@ export default function TeacherFeedbackPage() {
   const [feedbackEntries, setFeedbackEntries] = useState<TeacherFeedbackDto[]>(
     [],
   );
+  const [feedbackToEdit, setFeedbackToEdit] =
+    useState<TeacherFeedbackDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -113,6 +116,16 @@ export default function TeacherFeedbackPage() {
     setRetryCount((previous) => previous + 1);
   };
 
+  const handleUpdateSuccess = (updatedFeedback: TeacherFeedbackDto) => {
+    setFeedbackEntries((previous) =>
+      previous.map((entry) =>
+        entry.id === updatedFeedback.id ? updatedFeedback : entry,
+      ),
+    );
+    setFeedbackToEdit(null);
+    setSuccessMessage(t('pages.feedback.updateSuccess'));
+  };
+
   const handleConfirmDelete = async () => {
     await handleDelete(
       (entryToRemove) =>
@@ -129,7 +142,6 @@ export default function TeacherFeedbackPage() {
   const hasOwnedFeedback = feedbackEntries.some(
     (entry) => user?.id === entry.generatedBy,
   );
-
   const columns: DataTableColumn<TeacherFeedbackDto>[] = [
     {
       id: 'student',
@@ -236,6 +248,13 @@ export default function TeacherFeedbackPage() {
                     })}
                     items={[
                       {
+                        label: t('common.actions.edit'),
+                        onSelect: () => {
+                          setSuccessMessage(null);
+                          setFeedbackToEdit(entry);
+                        },
+                      },
+                      {
                         label: t('common.actions.delete'),
                         variant: 'destructive',
                         onSelect: () => {
@@ -297,6 +316,13 @@ export default function TeacherFeedbackPage() {
             );
           },
         }}
+      />
+
+      <EditFeedbackModal
+        open={feedbackToEdit !== null}
+        feedback={feedbackToEdit}
+        onClose={() => setFeedbackToEdit(null)}
+        onUpdateSuccess={handleUpdateSuccess}
       />
 
       <DeleteModal
