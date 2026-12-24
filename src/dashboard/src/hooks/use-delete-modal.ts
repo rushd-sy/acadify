@@ -1,9 +1,8 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getApiErrorMessage } from '@/lib/api-error.util';
 
 type UseDeleteModalOptions = {
-  useApiErrorMessage?: boolean;
+  resolveErrorMessage?: (error: unknown) => string | undefined;
 };
 
 export function useDeleteModal<T>(
@@ -13,6 +12,7 @@ export function useDeleteModal<T>(
   const { t } = useTranslation();
   const errorMessage =
     errorMessageOverride ?? t('common.messages.failedDelete');
+  const resolveErrorMessage = options?.resolveErrorMessage;
   const [itemToDelete, setItemToDelete] = useState<T | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
@@ -44,11 +44,7 @@ export function useDeleteModal<T>(
         deleteSuccessful = true;
       } catch (error) {
         console.error('Delete action failed:', error);
-        setDeleteError(
-          options?.useApiErrorMessage
-            ? (getApiErrorMessage(error) ?? errorMessage)
-            : errorMessage,
-        );
+        setDeleteError(resolveErrorMessage?.(error) ?? errorMessage);
       } finally {
         setIsDeleting(false);
       }
@@ -58,7 +54,7 @@ export function useDeleteModal<T>(
         closeDeleteModal();
       }
     },
-    [itemToDelete, closeDeleteModal, errorMessage, options?.useApiErrorMessage],
+    [itemToDelete, closeDeleteModal, errorMessage, resolveErrorMessage],
   );
 
   return {

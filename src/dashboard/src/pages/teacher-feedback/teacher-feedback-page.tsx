@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import axios from 'axios';
 import { CheckCircle2, X } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -32,6 +33,25 @@ function formatFeedbackDate(value: Date | string, language?: string): string {
   });
 }
 
+function getDeleteFeedbackErrorMessage(
+  error: unknown,
+  t: (key: string) => string,
+): string {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+
+    if (status === 403) {
+      return t('pages.feedback.forbiddenDelete');
+    }
+
+    if (status === 404) {
+      return t('pages.feedback.notFoundDelete');
+    }
+  }
+
+  return t('pages.feedback.failedDelete');
+}
+
 export default function TeacherFeedbackPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -52,7 +72,7 @@ export default function TeacherFeedbackPage() {
     closeDeleteModal,
     handleDelete,
   } = useDeleteModal<TeacherFeedbackDto>(t('pages.feedback.failedDelete'), {
-    useApiErrorMessage: true,
+    resolveErrorMessage: (error) => getDeleteFeedbackErrorMessage(error, t),
   });
 
   useEffect(() => {
