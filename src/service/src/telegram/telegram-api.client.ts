@@ -4,7 +4,6 @@ import {
   TelegramConfigurationError,
 } from './errors/telegram.errors';
 import type {
-  TelegramBotProfile,
   TelegramConfig,
   TelegramSendMessageParams,
   TelegramSentMessage,
@@ -33,13 +32,6 @@ interface RawTelegramMessage {
   chat: {
     id: number;
   };
-}
-
-interface RawTelegramUser {
-  id: number;
-  is_bot: boolean;
-  first_name: string;
-  username?: string;
 }
 
 const START_PAYLOAD_PATTERN = new RegExp(
@@ -89,7 +81,6 @@ export class TelegramApiClient {
     params: TelegramSendMessageParams,
   ): Promise<TelegramSentMessage> {
     const chatId = params.chatId.trim();
-    const text = params.text.trim();
 
     if (!chatId) {
       throw new TelegramConfigurationError(
@@ -97,31 +88,16 @@ export class TelegramApiClient {
       );
     }
 
-    if (!text) {
+    if (params.text.trim().length === 0) {
       throw new TelegramConfigurationError(
         'Telegram message text cannot be empty.',
       );
     }
 
-    const payload: Record<string, unknown> = {
+    const result = await this.callApi<RawTelegramMessage>('sendMessage', {
       chat_id: chatId,
-      text,
-    };
-
-    if (params.parseMode) {
-      payload.parse_mode = params.parseMode;
-    }
-
-    if (params.disableWebPagePreview !== undefined) {
-      payload.link_preview_options = {
-        is_disabled: params.disableWebPagePreview,
-      };
-    }
-
-    const result = await this.callApi<RawTelegramMessage>(
-      'sendMessage',
-      payload,
-    );
+      text: params.text,
+    });
 
     return {
       messageId: result.message_id,
@@ -149,22 +125,6 @@ export class TelegramApiClient {
     await this.callApi<boolean>('setWebhook', payload);
   }
 
-  async deleteWebhook(dropPendingUpdates = false): Promise<void> {
-    await this.callApi<boolean>('deleteWebhook', {
-      drop_pending_updates: dropPendingUpdates,
-    });
-  }
-
-  async getMe(): Promise<TelegramBotProfile> {
-    const result = await this.callApi<RawTelegramUser>('getMe');
-    return {
-      id: String(result.id),
-      isBot: result.is_bot,
-      firstName: result.first_name,
-      username: result.username ?? null,
-    };
-  }
-
   private async callApi<TResult>(
     method: string,
     payload?: Record<string, unknown>,
@@ -175,7 +135,7 @@ export class TelegramApiClient {
       );
     }
 
-    const url = `${this.config.apiBaseUrl}/bot${this.config.botToken}/${method}`;
+    const url = `${TELEGRAM_DEFAULTS.API_BASE_URL}/bot${this.config.botToken}/${method}`;
     let response: Response;
 
     try {
@@ -199,7 +159,6 @@ export class TelegramApiClient {
           this.config.botToken,
           this.config.webhookSecret,
         ]),
-        cause: error,
       });
     }
 

@@ -38,14 +38,14 @@ export class TelegramWebhookRegistrar implements OnApplicationBootstrap {
     }
   }
 
-  async registerConfiguredWebhook(): Promise<boolean> {
-    if (!this.config.webhookUrl || !this.config.webhookSecret) {
-      return false;
+  async registerConfiguredWebhook(): Promise<void> {
+    if (!this.config.webhookUrl) {
+      return;
     }
 
     await this.telegramClient.setWebhook({
       url: this.config.webhookUrl,
-      secretToken: this.config.webhookSecret,
+      secretToken: this.config.webhookSecret ?? undefined,
       allowedUpdates: TELEGRAM_DEFAULTS.ALLOWED_WEBHOOK_UPDATES,
     });
 
@@ -53,6 +53,5 @@ export class TelegramWebhookRegistrar implements OnApplicationBootstrap {
     this.logger.log(
       `Registered Telegram webhook at ${parsedUrl.origin}${parsedUrl.pathname}`,
     );
-    return true;
   }
 }

@@ -135,33 +135,6 @@ function parseWebhookUrl(env: NodeJS.ProcessEnv): string | null {
   return parsed.toString();
 }
 
-function parseApiBaseUrl(env: NodeJS.ProcessEnv): string {
-  const raw = parseOptionalString(env, 'TELEGRAM_API_BASE_URL');
-  if (raw === null) {
-    return TELEGRAM_DEFAULTS.API_BASE_URL;
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new TelegramConfigurationError(
-      'Environment variable TELEGRAM_API_BASE_URL must be a valid http:// or https:// URL.',
-    );
-  }
-
-  if (
-    (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
-    !parsed.hostname
-  ) {
-    throw new TelegramConfigurationError(
-      'Environment variable TELEGRAM_API_BASE_URL must use http:// or https:// and include a hostname.',
-    );
-  }
-
-  return raw.replace(/\/+$/, '');
-}
-
 export function loadTelegramConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): TelegramConfig {
@@ -188,7 +161,6 @@ export function loadTelegramConfig(
     botUsername,
     webhookSecret,
     webhookUrl,
-    apiBaseUrl: parseApiBaseUrl(env),
     linkTokenTtlMinutes: parseIntegerEnv(
       env,
       'TELEGRAM_LINK_TOKEN_TTL_MINUTES',
