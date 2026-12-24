@@ -394,41 +394,41 @@ export default function SectionDetailsPage() {
       <Card>
         <CardContent className="p-6 sm:p-8">
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('common.fields.academicYear')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {section.academicYear}
-            </p>
-          </div>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('common.fields.academicYear')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {section.academicYear}
+              </p>
+            </div>
 
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('common.fields.grade')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {section.grade?.name ?? '—'}
-            </p>
-          </div>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('common.fields.grade')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {section.grade?.name ?? '—'}
+              </p>
+            </div>
 
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('pages.sections.teachers')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {teachersList.length}
-            </p>
-          </div>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('pages.sections.teachers')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {teachersList.length}
+              </p>
+            </div>
 
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('pages.sections.students')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {studentsList.length}
-            </p>
-          </div>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('pages.sections.students')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {studentsList.length}
+              </p>
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -7,7 +7,13 @@ import { Button } from '@/components/ui/button';
 type PageHeaderAction = {
   label: string;
   onClick: () => void;
-  variant?: 'default' | 'secondary' | 'destructive' | 'outline' | 'ghost' | 'link';
+  variant?:
+    | 'default'
+    | 'secondary'
+    | 'destructive'
+    | 'outline'
+    | 'ghost'
+    | 'link';
   icon?: ReactNode;
 };
 

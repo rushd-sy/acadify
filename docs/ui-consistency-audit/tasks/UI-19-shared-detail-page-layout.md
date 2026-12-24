@@ -8,7 +8,7 @@
 | Depends on  | none                                                                                                              |
 | Blocks      | UI-20 (hard), UI-21, UI-22 and UI-18 (soft)                                                                       |
 | Ships alone | Yes, as one PR. Kept as a group because splitting it would leave the app with three layouts while it's half done. |
-| Assignee    | Adel                    |
+| Assignee    | Adel                                                                                                              |
 
 ## Brief
 
