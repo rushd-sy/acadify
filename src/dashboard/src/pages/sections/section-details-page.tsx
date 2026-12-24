@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Pencil } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { RowActionsMenu } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { PageHeader } from '@/components/ui/page-header';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -365,41 +368,32 @@ export default function SectionDetailsPage() {
   ];
 
   return (
-    <div>
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">{section.name}</h1>
+    <div className="space-y-8">
+      <PageHeader
+        title={section.name}
+        description={t('pages.sections.overviewDescription')}
+        backTo={{
+          href: '/sections',
+          label: t('pages.sections.backToSections'),
+        }}
+        actions={[
+          {
+            label: t('pages.sections.edit'),
+            variant: 'secondary',
+            icon: <Pencil className="size-4" />,
+            onClick: () => setIsEditModalOpen(true),
+          },
+          {
+            label: t('pages.sections.addFeedback'),
+            variant: 'default',
+            onClick: () => setIsAddFeedbackModalOpen(true),
+          },
+        ]}
+      />
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('pages.sections.overviewDescription')}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => setIsAddFeedbackModalOpen(true)}
-            className="shrink-0 gap-2"
-          >
-            {t('pages.sections.addFeedback')}
-          </Button>
-
-          <Button
-            variant="secondary"
-            onClick={() => setIsEditModalOpen(true)}
-            className="shrink-0 gap-2"
-          >
-            {t('pages.sections.edit')}
-          </Button>
-        </div>
-      </header>
-
-      <section className="mb-8 border-b border-border pb-8">
-        <h2 className="mb-4 text-lg font-semibold text-foreground">
-          {t('pages.sections.overview')}
-        </h2>
-
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <Card>
+        <CardContent className="p-6 sm:p-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <span className="text-sm font-medium text-muted-foreground">
               {t('common.fields.academicYear')}
@@ -435,8 +429,9 @@ export default function SectionDetailsPage() {
               {studentsList.length}
             </p>
           </div>
-        </div>
-      </section>
+          </div>
+        </CardContent>
+      </Card>
 
       <section className="mb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
