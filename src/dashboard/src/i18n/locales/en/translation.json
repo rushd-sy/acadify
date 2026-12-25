@@ -42,7 +42,6 @@
     },
     "fields": {
       "id": "ID",
-      "curriculumId": "Curriculum ID",
       "actions": "Actions",
       "name": "Name",
       "description": "Description",
@@ -84,8 +83,7 @@
     },
     "formats": {
       "sectionId": "Section #{{id}}",
-      "gradeId": "Grade {{id}}",
-      "curriculumId": "Curriculum #{{id}}"
+      "gradeId": "Grade {{id}}"
     },
     "units": {
       "points": "pts",

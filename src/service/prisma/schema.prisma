@@ -75,6 +75,7 @@ model Curriculum {
   description               String?
   sectionCurriculumTeachers SectionCurriculumTeacher[]
   feedbacks                 Feedback[]
+  exams                     Exam[]
 
   createdAt  DateTime  @default(now())
   createdBy  Int
@@ -111,6 +112,7 @@ model Exam {
   minScore       Float
   maxScore       Float
 
+  curriculum   Curriculum?   @relation(fields: [curriculumId], references: [id])
   examSections ExamSection[]
 
   createdAt  DateTime  @default(now())
@@ -118,6 +120,8 @@ model Exam {
   updatedAt  DateTime? @updatedAt
   updatedBy  Int?
   archivedAt DateTime?
+
+  @@index([curriculumId])
 }
 
 model SectionCurriculumTeacher {

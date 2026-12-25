@@ -42,7 +42,6 @@
     },
     "fields": {
       "id": "المعرّف",
-      "curriculumId": "معرّف المنهج",
       "actions": "الإجراءات",
       "name": "الاسم",
       "description": "الوصف",
@@ -84,8 +83,7 @@
     },
     "formats": {
       "sectionId": "الشعبة رقم {{id}}",
-      "gradeId": "الصف {{id}}",
-      "curriculumId": "المنهج رقم {{id}}"
+      "gradeId": "الصف {{id}}"
     },
     "units": {
       "points": "درجة",

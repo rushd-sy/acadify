@@ -50,6 +50,18 @@ export class ExamService {
     createExamDto: CreateExamDto,
     actionById: number,
   ): Promise<ExamDto> {
+    if (createExamDto.curriculumId != null) {
+      const isCurriculumActive = await this.repository.isCurriculumActive(
+        createExamDto.curriculumId,
+      );
+
+      if (!isCurriculumActive) {
+        throw new NotFoundException(
+          `Curriculum with ID: ${createExamDto.curriculumId} not found`,
+        );
+      }
+    }
+
     const existingExam = await this.repository.findByTitleCurriculumAndTemplate(
       createExamDto.title,
       createExamDto.curriculumId,
@@ -79,6 +91,22 @@ export class ExamService {
     const existingExam = await this.repository.findById(id);
     if (!existingExam) {
       throw new NotFoundException(`Exam with ID: ${id} not found`);
+    }
+
+    if (
+      updateExamDto.curriculumId !== undefined &&
+      updateExamDto.curriculumId !== null &&
+      updateExamDto.curriculumId !== existingExam.curriculumId
+    ) {
+      const isCurriculumActive = await this.repository.isCurriculumActive(
+        updateExamDto.curriculumId,
+      );
+
+      if (!isCurriculumActive) {
+        throw new NotFoundException(
+          `Curriculum with ID: ${updateExamDto.curriculumId} not found`,
+        );
+      }
     }
 
     const effectiveTitle = updateExamDto.title ?? existingExam.title;

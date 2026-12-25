@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ExamDomain } from '../domain/exam.domain';
-import { ExamMapper } from '../mappers/exam.mapper';
+import { ExamMapper, examInclude } from '../mappers/exam.mapper';
 import { UpdateExamDto } from 'dtos';
 import { ExamSectionMapper } from '../mappers/exam-section.mapper';
 import { ExamSection } from '../domain/exam-section.entity';
@@ -27,6 +27,7 @@ export class ExamRepository {
       where: {
         archivedAt: null,
       },
+      include: examInclude,
       orderBy: {
         title: 'asc',
       },
@@ -41,6 +42,7 @@ export class ExamRepository {
         id,
         archivedAt: null,
       },
+      include: examInclude,
     });
 
     return exam ? this.mapper.toDomain(exam) : null;
@@ -53,6 +55,7 @@ export class ExamRepository {
         archivedAt: null,
       },
       include: {
+        ...examInclude,
         examSections: {
           where: {
             archivedAt: null,
@@ -104,6 +107,7 @@ export class ExamRepository {
         maxScore: examDomain.maxScore,
         createdBy: actionById,
       },
+      include: examInclude,
     });
     return this.mapper.toDomain(exam);
   }
@@ -121,9 +125,24 @@ export class ExamRepository {
         ...(date !== undefined ? { date: new Date(date) } : {}),
         updatedBy: actionById,
       },
+      include: examInclude,
     });
 
     return this.mapper.toDomain(exam);
+  }
+
+  async isCurriculumActive(curriculumId: number): Promise<boolean> {
+    const curriculum = await this.prisma.curriculum.findFirst({
+      where: {
+        id: curriculumId,
+        archivedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return curriculum !== null;
   }
 
   async findByTitleCurriculumAndTemplate(

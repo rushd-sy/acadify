@@ -1,33 +1,40 @@
 import { Injectable } from '@nestjs/common';
-import { Exam, Prisma } from '@prisma/client';
+import { Curriculum, Exam, Prisma } from '@prisma/client';
 import { AssignSectionsDto, CreateExamDto, ExamDto } from 'dtos';
 import { ExamDomain } from '../domain/exam.domain';
 import { ExamSection } from '../domain/exam-section.entity';
 import { ExamSectionMapper } from './exam-section.mapper';
 
-type ExamWithOptionalSections = Prisma.ExamGetPayload<{
+export const examInclude = {
+  curriculum: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+} satisfies Prisma.ExamInclude;
+
+type ExamSectionWithSection = Prisma.ExamSectionGetPayload<{
   include: {
-    examSections: {
-      include: {
-        section: true;
-      };
-    };
+    section: true;
   };
 }>;
 
-type ExamInput = Exam | ExamWithOptionalSections;
+type ExamInput = Exam & {
+  curriculum?: Pick<Curriculum, 'id' | 'name'> | null;
+  examSections?: ExamSectionWithSection[];
+};
 
 @Injectable()
 export class ExamMapper {
   constructor(private readonly examSectionMapper: ExamSectionMapper) {}
 
   toDomain(exam: ExamInput): ExamDomain {
-    const examSections =
-      'examSections' in exam
-        ? exam.examSections.map((section) =>
-            this.examSectionMapper.toDomain(section),
-          )
-        : [];
+    const examSections = exam.examSections
+      ? exam.examSections.map((section) =>
+          this.examSectionMapper.toDomain(section),
+        )
+      : [];
 
     return ExamDomain.fromPersistence({
       ...this.mapExamProperties(exam),
@@ -43,6 +50,7 @@ export class ExamMapper {
       date: exam.date,
       documentUrl: exam.documentUrl ?? undefined,
       curriculumId: exam.curriculumId ?? undefined,
+      curriculum: exam.curriculum ?? undefined,
       minScore: exam.minScore,
       maxScore: exam.maxScore,
       createdBy: exam.createdBy,
@@ -61,6 +69,7 @@ export class ExamMapper {
       date: examDomain.date,
       documentUrl: examDomain.documentUrl,
       curriculumId: examDomain.curriculumId,
+      curriculum: examDomain.curriculum,
       minScore: examDomain.minScore,
       maxScore: examDomain.maxScore,
     };
