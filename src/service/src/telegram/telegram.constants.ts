@@ -1,0 +1,21 @@
+export const TELEGRAM_CONFIG_TOKEN = 'TELEGRAM_CONFIG';
+
+export const TELEGRAM_WEBHOOK_SECRET_HEADER = 'x-telegram-bot-api-secret-token';
+
+export const TELEGRAM_DEFAULTS = {
+  API_BASE_URL: 'https://api.telegram.org',
+  DEEP_LINK_BASE_URL: 'https://t.me',
+  LINK_TOKEN_TTL_MINUTES: 10,
+  HTTP_TIMEOUT_MS: 10_000,
+  ALLOWED_WEBHOOK_UPDATES: ['message'] as const,
+} as const;
+
+export const TELEGRAM_LIMITS = {
+  LINK_TOKEN_TTL_MIN_MINUTES: 1,
+  LINK_TOKEN_TTL_MAX_MINUTES: 1440,
+  HTTP_TIMEOUT_MIN_MS: 500,
+  HTTP_TIMEOUT_MAX_MS: 60_000,
+  START_PAYLOAD_MAX_LENGTH: 64,
+  WEBHOOK_SECRET_MIN_LENGTH: 16,
+  WEBHOOK_SECRET_MAX_LENGTH: 256,
+} as const;
