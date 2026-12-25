@@ -32,6 +32,25 @@ export class TeacherFeedbackRepository {
     return feedbackEntries.map((entry) => this.mapper.toDomain(entry));
   }
 
+  async findById(id: number): Promise<TeacherFeedbackDomain | null> {
+    const feedback = await this.prisma.feedback.findFirst({
+      where: {
+        id,
+        archivedAt: null,
+        student: {
+          archivedAt: null,
+          user: { archivedAt: null },
+        },
+        generatedByUser: {
+          archivedAt: null,
+        },
+      },
+      include: teacherFeedbackInclude,
+    });
+
+    return feedback ? this.mapper.toDomain(feedback) : null;
+  }
+
   async isStudentActive(studentId: number): Promise<boolean> {
     const student = await this.prisma.student.findFirst({
       where: {
