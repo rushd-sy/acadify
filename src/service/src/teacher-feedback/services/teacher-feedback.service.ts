@@ -25,6 +25,16 @@ export class TeacherFeedbackService {
     return this.mapper.toDtoList(feedbackEntries);
   }
 
+  async findOne(id: number): Promise<TeacherFeedbackDto> {
+    const feedback = await this.repository.findById(id);
+
+    if (!feedback) {
+      throw new NotFoundException('Teacher feedback not found.');
+    }
+
+    return this.mapper.toDto(feedback);
+  }
+
   async create(
     dto: CreateTeacherFeedbackDto,
     generatedBy: number,
