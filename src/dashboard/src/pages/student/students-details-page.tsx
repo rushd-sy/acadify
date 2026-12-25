@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Pencil, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
 import DeleteModal from '@/components/ui/delete-modal';
 import UpdateStudentModal from '@/components/student/student-modal';
 import { studentService } from '@/services/student.service';
@@ -111,16 +106,33 @@ export default function StudentsDetailsPage() {
   };
 
   return (
-    <div>
-      <Card className="border-0 shadow-none">
-        <CardHeader className="border-b pb-6 px-0">
-          <CardTitle className="mx-auto text-2xl font-bold">
-            <h1>{t('pages.students.details')}</h1>
-          </CardTitle>
-        </CardHeader>
+    <div className="space-y-8">
+      <PageHeader
+        title={`${student.firstName} ${student.lastName}`}
+        description={t('pages.students.detailDescription')}
+        backTo={{
+          href: '/students',
+          label: t('pages.students.backToStudents'),
+        }}
+        actions={[
+          {
+            label: t('common.actions.edit'),
+            variant: 'secondary',
+            icon: <Pencil className="size-4" />,
+            onClick: () => setIsUpdateOpen(true),
+          },
+          {
+            label: t('common.actions.delete'),
+            variant: 'destructive',
+            icon: <Trash2 className="size-4" />,
+            onClick: () => openDeleteModal(student),
+          },
+        ]}
+      />
 
-        <CardContent className="pt-10 px-0">
-          <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 sm:grid-cols-2">
+      <Card>
+        <CardContent className="p-6 sm:p-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
                 {t('common.fields.firstName')}
@@ -152,16 +164,6 @@ export default function StudentsDetailsPage() {
             </div>
           </div>
         </CardContent>
-
-        <CardFooter className="flex justify-end gap-3 border-t bg-gray-50/50 pt-6">
-          <Button variant="secondary" onClick={() => setIsUpdateOpen(true)}>
-            {t('common.actions.edit')}
-          </Button>
-
-          <Button variant="secondary" onClick={() => openDeleteModal(student)}>
-            {t('common.actions.delete')}
-          </Button>
-        </CardFooter>
       </Card>
 
       <DeleteModal

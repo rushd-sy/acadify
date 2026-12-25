@@ -201,6 +201,7 @@
       "failedRemoveStudent": "Failed to remove the student from this section. Please try again.",
       "failedRemoveTeacher": "Failed to remove the teacher from this section. Please try again.",
       "edit": "Edit Section",
+      "backToSections": "Back to Sections",
       "addStudent": "Add Student",
       "addTeacher": "Add Teacher",
       "assignTeacher": "Assign Teacher",
@@ -225,7 +226,9 @@
       "loadingDetails": "Loading student...",
       "notFound": "Student not found.",
       "missingId": "Student ID is missing.",
-      "failedLoadDetails": "Failed to load student. Please try again later."
+      "failedLoadDetails": "Failed to load student. Please try again later.",
+      "detailDescription": "Student account and contact information.",
+      "backToStudents": "Back to Students"
     },
     "teachers": {
       "title": "Teachers",
@@ -238,7 +241,9 @@
       "details": "Teacher Details",
       "loadingDetails": "Loading teacher...",
       "notFound": "Teacher not found.",
-      "failedLoadDetails": "Failed to load teacher. Please try again later."
+      "failedLoadDetails": "Failed to load teacher. Please try again later.",
+      "detailDescription": "Teacher profile and contact information.",
+      "backToTeachers": "Back to Teachers"
     },
     "exams": {
       "title": "Exams",
@@ -266,6 +271,7 @@
       "removeAssignedSection": "Remove Assigned Section",
       "removeSectionConfirmation": "Are you sure you want to remove {{section}} from {{exam}}?",
       "backToExams": "Back to Exams",
+      "detailDescription": "Exam information, score range, and assessment document.",
       "status": {
         "upcoming": "Upcoming",
         "inProgress": "In Progress",
@@ -284,6 +290,9 @@
       "empty": "No teacher feedback entries available.",
       "search": "Search by student, author, or summary...",
       "details": "Teacher Feedback Details",
+      "detailTitle": "Teacher Feedback #{{id}}",
+      "detailDescription": "Academic feedback entry details.",
+      "backToFeedback": "Back to Teacher Feedback",
       "invalidId": "Invalid feedback ID.",
       "detailsPlaceholder": "Details view for feedback #{{id}} is ready for implementation.",
       "updateSuccess": "Teacher feedback updated successfully.",

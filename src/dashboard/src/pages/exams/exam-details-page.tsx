@@ -1,16 +1,16 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ExternalLink, Pencil } from 'lucide-react';
+import { Search, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { PageHeader } from '@/components/ui/page-header';
 import {
   Card,
   CardHeader,
   CardTitle,
   CardDescription,
   CardContent,
-  CardFooter,
 } from '@/components/ui/card';
 import DeleteModal from '@/components/ui/delete-modal';
 import ExamModal from '@/components/exam/exam-modal';
@@ -198,15 +198,32 @@ export default function ExamDetailsPage() {
 
   return (
     <div className="space-y-8">
-      <Card className="border-0 shadow-none">
-        <CardHeader className="border-b pb-6 px-0">
-          <CardTitle className="mx-auto text-2xl font-bold">
-            <h1>{exam.title}</h1>
-          </CardTitle>
-        </CardHeader>
+      <PageHeader
+        title={exam.title}
+        description={t('pages.exams.detailDescription')}
+        backTo={{
+          href: '/exams',
+          label: t('pages.exams.backToExams'),
+        }}
+        actions={[
+          {
+            label: t('common.actions.edit'),
+            variant: 'secondary',
+            icon: <Pencil className="size-4" />,
+            onClick: () => setIsEditModalOpen(true),
+          },
+          {
+            label: t('common.actions.delete'),
+            variant: 'destructive',
+            icon: <Trash2 className="size-4" />,
+            onClick: () => openDeleteModal(exam),
+          },
+        ]}
+      />
 
-        <CardContent className="pt-10 px-0">
-          <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 sm:grid-cols-2">
+      <Card>
+        <CardContent className="p-6 sm:p-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-500">
                 {t('common.fields.date')}
@@ -258,17 +275,6 @@ export default function ExamDetailsPage() {
             </div>
           </div>
         </CardContent>
-
-        <CardFooter className="flex justify-end gap-3 border-t bg-gray-50/50 pt-6">
-          <Button variant="secondary" onClick={() => setIsEditModalOpen(true)}>
-            <Pencil className="size-4" />
-            {t('pages.exams.edit')}
-          </Button>
-
-          <Button variant="secondary" onClick={() => openDeleteModal(exam)}>
-            {t('common.actions.delete')}
-          </Button>
-        </CardFooter>
       </Card>
 
       <Card className="border-0 shadow-none">
