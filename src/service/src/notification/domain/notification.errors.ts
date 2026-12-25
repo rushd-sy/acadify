@@ -25,3 +25,17 @@ export class InvalidNotificationDataError extends NotificationDomainError {
     super(message);
   }
 }
+
+export class TelegramNotConnectedError extends NotificationDomainError {
+  constructor() {
+    super('No active Telegram connection exists for this account.');
+  }
+}
+
+export class TelegramIntegrationNotConfiguredError extends NotificationDomainError {
+  constructor(
+    message = 'Telegram bot integration is not configured on the server.',
+  ) {
+    super(message);
+  }
+}
