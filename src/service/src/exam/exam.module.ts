@@ -9,9 +9,10 @@ import { ExamMapper } from './mappers/exam.mapper';
 import { ExamSectionMapper } from './mappers/exam-section.mapper';
 import { ExamStudentMarkMapper } from './mappers/exam-student-mark.mapper';
 import { SectionModule } from 'src/section/section.module';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  imports: [SectionModule],
+  imports: [SectionModule, NotificationModule],
   controllers: [ExamController, ExamStudentMarkController],
   providers: [
     ExamService,

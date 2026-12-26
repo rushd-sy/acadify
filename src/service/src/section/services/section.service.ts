@@ -20,6 +20,10 @@ import {
   AssignmentNotFoundError,
   DuplicateAssignmentError,
 } from '../domain/section.errors';
+import {
+  NOTIFICATION_EVENT_TYPES,
+  NotificationEventPublisher,
+} from '../../notification/events';
 
 @Injectable()
 export class SectionService {
@@ -27,6 +31,7 @@ export class SectionService {
     private readonly repository: SectionRepository,
     private readonly dtoMapper: SectionDtoMapper,
     private readonly domainMapper: SectionDomainMapper,
+    private readonly notificationEventPublisher: NotificationEventPublisher,
   ) {}
 
   async getAllSections(): Promise<SectionDto[]> {
@@ -272,6 +277,18 @@ export class SectionService {
 
       throw error;
     }
+
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.TEACHER_CURRICULUM_ASSIGNED,
+      {
+        sectionId,
+        sectionName: section.name,
+        academicYear: section.academicYear,
+        teacherId: data.teacherId,
+        curriculumId: data.curriculumId,
+        actorUserId: actionById,
+      },
+    );
   }
 
   async removeTeacherFromSection(
@@ -310,6 +327,18 @@ export class SectionService {
         `Assignment not found for teacher ${teacherId} and curriculum ${curriculumId}.`,
       );
     }
+
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.TEACHER_CURRICULUM_REMOVED,
+      {
+        sectionId,
+        sectionName: section.name,
+        academicYear: section.academicYear,
+        teacherId,
+        curriculumId,
+        actorUserId: actionById,
+      },
+    );
   }
 
   async deleteSection(id: number, actionById: number): Promise<void> {

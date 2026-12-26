@@ -16,6 +16,11 @@ import {
 import { ExamSectionMapper } from '../mappers/exam-section.mapper';
 import { SectionRepository } from '../../section/data/section.repository';
 import { ExamSectionNotFoundError } from '../domain/exam.errors';
+import type { ExamDomain } from '../domain/exam.domain';
+import {
+  NOTIFICATION_EVENT_TYPES,
+  NotificationEventPublisher,
+} from '../../notification/events';
 
 @Injectable()
 export class ExamService {
@@ -24,6 +29,7 @@ export class ExamService {
     private readonly mapper: ExamMapper,
     private readonly examSectionMapper: ExamSectionMapper,
     private readonly sectionRepository: SectionRepository,
+    private readonly notificationEventPublisher: NotificationEventPublisher,
   ) {}
 
   async findAll(): Promise<ExamDto[]> {
@@ -40,10 +46,35 @@ export class ExamService {
   }
 
   async deleteExam(id: number, actionById: number): Promise<void> {
+    const exam = await this.repository.findByIdWithSections(id);
+    if (!exam) {
+      throw new NotFoundException(`Exam with ID: ${id} not found`);
+    }
+
+    const sectionIds = exam.examSections.map((section) => section.sectionId);
+    const recipientUserIds =
+      await this.sectionRepository.findActiveRecipientUserIdsBySectionIds(
+        sectionIds,
+        exam.curriculumId,
+      );
+
     const isDeleted = await this.repository.deleteById(id, actionById);
     if (!isDeleted) {
       throw new NotFoundException(`Exam with ID: ${id} not found`);
     }
+
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.EXAM_DELETED,
+      {
+        examId: exam.id,
+        examTitle: exam.title,
+        examDate: exam.date.toISOString(),
+        curriculumId: exam.curriculumId ?? null,
+        sectionIds,
+        recipientUserIds,
+        actorUserId: actionById,
+      },
+    );
   }
 
   async createExam(
@@ -145,6 +176,28 @@ export class ExamService {
       updateExamDto,
       actionById,
     );
+
+    const changedFields = this.getChangedExamFields(
+      existingExam,
+      updateExamDto,
+    );
+
+    if (changedFields.length > 0) {
+      await this.notificationEventPublisher.publish(
+        NOTIFICATION_EVENT_TYPES.EXAM_UPDATED,
+        {
+          examId: updatedExam.id,
+          examTitle: updatedExam.title,
+          examDate: updatedExam.date.toISOString(),
+          curriculumId: updatedExam.curriculumId ?? null,
+          minScore: updatedExam.minScore,
+          maxScore: updatedExam.maxScore,
+          changedFields,
+          actorUserId: actionById,
+        },
+      );
+    }
+
     return this.mapper.toDto(updatedExam);
   }
 
@@ -180,6 +233,23 @@ export class ExamService {
     const createdExamSections =
       await this.repository.addSectionsToExam(examSections);
 
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.EXAM_SECTION_ASSIGNED,
+      {
+        examId: exam.id,
+        examTitle: exam.title,
+        examDate: exam.date.toISOString(),
+        curriculumId: exam.curriculumId ?? null,
+        sections: createdExamSections.map((examSection) => ({
+          sectionId: examSection.sectionId,
+          sectionName: examSection.sectionName ?? null,
+          startAt: examSection.startAt.toISOString(),
+          duration: examSection.duration,
+        })),
+        actorUserId: actionById,
+      },
+    );
+
     return createdExamSections.map((examSection) =>
       this.examSectionMapper.toDto(examSection),
     );
@@ -209,6 +279,12 @@ export class ExamService {
       throw new NotFoundException(`Exam with ID: ${examId} not found`);
     }
 
+    const recipientUserIds =
+      await this.sectionRepository.findActiveRecipientUserIdsBySectionIds(
+        [sectionId],
+        exam.curriculumId,
+      );
+
     const isRemoved = await this.repository.removeSectionFromExam(
       examId,
       sectionId,
@@ -218,5 +294,78 @@ export class ExamService {
     if (!isRemoved) {
       throw new ExamSectionNotFoundError(examId, sectionId);
     }
+
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.EXAM_SECTION_REMOVED,
+      {
+        examId: exam.id,
+        examTitle: exam.title,
+        examDate: exam.date.toISOString(),
+        curriculumId: exam.curriculumId ?? null,
+        sectionId,
+        recipientUserIds,
+        actorUserId: actionById,
+      },
+    );
+  }
+
+  private getChangedExamFields(
+    existingExam: ExamDomain,
+    updateExamDto: UpdateExamDto,
+  ): string[] {
+    const changedFields: string[] = [];
+
+    if (
+      updateExamDto.examTemplateId !== undefined &&
+      (updateExamDto.examTemplateId ?? null) !==
+        (existingExam.examTemplateId ?? null)
+    ) {
+      changedFields.push('examTemplateId');
+    }
+
+    if (
+      updateExamDto.title !== undefined &&
+      updateExamDto.title !== existingExam.title
+    ) {
+      changedFields.push('title');
+    }
+
+    if (
+      updateExamDto.date !== undefined &&
+      new Date(updateExamDto.date).getTime() !== existingExam.date.getTime()
+    ) {
+      changedFields.push('date');
+    }
+
+    if (
+      updateExamDto.curriculumId !== undefined &&
+      (updateExamDto.curriculumId ?? null) !==
+        (existingExam.curriculumId ?? null)
+    ) {
+      changedFields.push('curriculumId');
+    }
+
+    if (
+      updateExamDto.documentUrl !== undefined &&
+      (updateExamDto.documentUrl ?? null) !== (existingExam.documentUrl ?? null)
+    ) {
+      changedFields.push('documentUrl');
+    }
+
+    if (
+      updateExamDto.minScore !== undefined &&
+      updateExamDto.minScore !== existingExam.minScore
+    ) {
+      changedFields.push('minScore');
+    }
+
+    if (
+      updateExamDto.maxScore !== undefined &&
+      updateExamDto.maxScore !== existingExam.maxScore
+    ) {
+      changedFields.push('maxScore');
+    }
+
+    return changedFields;
   }
 }
