@@ -42,7 +42,6 @@
     },
     "fields": {
       "id": "المعرّف",
-      "curriculumId": "معرّف المنهج",
       "actions": "الإجراءات",
       "name": "الاسم",
       "description": "الوصف",
@@ -84,8 +83,7 @@
     },
     "formats": {
       "sectionId": "الشعبة رقم {{id}}",
-      "gradeId": "الصف {{id}}",
-      "curriculumId": "المنهج رقم {{id}}"
+      "gradeId": "الصف {{id}}"
     },
     "units": {
       "points": "درجة",
@@ -203,6 +201,7 @@
       "failedRemoveStudent": "تعذّرت إزالة الطالب من هذه الشعبة. يُرجى المحاولة مرة أخرى.",
       "failedRemoveTeacher": "تعذّرت إزالة المعلم من هذه الشعبة. يُرجى المحاولة مرة أخرى.",
       "edit": "تعديل الشعبة",
+      "backToSections": "العودة إلى الشُعب",
       "addStudent": "إضافة طالب",
       "addTeacher": "إضافة معلم",
       "assignTeacher": "إسناد معلم",
@@ -213,15 +212,7 @@
       "teacherHasAllCurriculums": "تم إسناد جميع المناهج المتاحة إلى هذا المعلم.",
       "selectStudentDescription": "اختر طالبًا لإضافته إلى هذه الشعبة.",
       "selectTeacherDescription": "اختر معلمًا والمنهج الذي سيدرّسه في هذه الشعبة.",
-      "addFeedback": "إضافة تقييم",
-      "addFeedbackDescription": "أضف تقييمًا أكاديميًا لطالب في هذه الشعبة.",
-      "curriculumOptional": "المنهج الدراسي (اختياري)",
-      "generalFeedbackOption": "تقييم عام (بدون منهج)",
-      "summaryPlaceholder": "اكتب ملخص التقييم...",
-      "studentRequired": "يُرجى اختيار طالب.",
-      "summaryRequired": "الملخص مطلوب.",
-      "failedLoadCurriculums": "تعذّر تحميل المناهج الدراسية. يُرجى المحاولة مرة أخرى.",
-      "failedAddFeedback": "تعذّر إرسال التقييم. يُرجى المحاولة مرة أخرى."
+      "addFeedback": "إضافة تقييم"
     },
     "students": {
       "title": "الطلاب",
@@ -235,7 +226,9 @@
       "loadingDetails": "جارٍ تحميل الطالب...",
       "notFound": "لم يتم العثور على الطالب.",
       "missingId": "معرّف الطالب مفقود.",
-      "failedLoadDetails": "تعذّر تحميل الطالب. يُرجى المحاولة مرة أخرى لاحقًا."
+      "failedLoadDetails": "تعذّر تحميل الطالب. يُرجى المحاولة مرة أخرى لاحقًا.",
+      "detailDescription": "معلومات حساب الطالب وبيانات التواصل.",
+      "backToStudents": "العودة إلى الطلاب"
     },
     "teachers": {
       "title": "المعلمون",
@@ -248,7 +241,9 @@
       "details": "تفاصيل المعلم",
       "loadingDetails": "جارٍ تحميل المعلم...",
       "notFound": "لم يتم العثور على المعلم.",
-      "failedLoadDetails": "تعذّر تحميل المعلم. يُرجى المحاولة مرة أخرى لاحقًا."
+      "failedLoadDetails": "تعذّر تحميل المعلم. يُرجى المحاولة مرة أخرى لاحقًا.",
+      "detailDescription": "معلومات الملف الشخصي والاتصال بالمعلم.",
+      "backToTeachers": "العودة إلى المعلمين"
     },
     "exams": {
       "title": "الامتحانات",
@@ -276,6 +271,7 @@
       "removeAssignedSection": "إزالة الشعبة المسندة",
       "removeSectionConfirmation": "هل أنت متأكد من إزالة {{section}} من {{exam}}؟",
       "backToExams": "العودة إلى الامتحانات",
+      "detailDescription": "معلومات الامتحان ونطاق الدرجات والمستند المرفق.",
       "status": {
         "upcoming": "قادم",
         "inProgress": "جارٍ",
@@ -294,8 +290,17 @@
       "empty": "لا توجد تقييمات متاحة للمعلمين.",
       "search": "ابحث حسب الطالب أو الكاتب أو الملخص...",
       "details": "تفاصيل تقييم المعلم",
+      "detailTitle": "تقييم المعلم رقم {{id}}",
+      "detailDescription": "تفاصيل أحد قيود التقييم الأكاديمي.",
+      "backToFeedback": "العودة إلى تقييمات المعلمين",
       "invalidId": "معرّف التقييم غير صالح.",
-      "detailsPlaceholder": "عرض تفاصيل التقييم رقم {{id}} جاهز للتنفيذ."
+      "detailsPlaceholder": "عرض تفاصيل التقييم رقم {{id}} جاهز للتنفيذ.",
+      "updateSuccess": "تم تحديث تقييم المعلم بنجاح.",
+      "deleteConfirmation": "هل أنت متأكد من حذف التقييم الخاص بالطالب {{student}}؟",
+      "deleteSuccess": "تم حذف تقييم المعلم بنجاح.",
+      "forbiddenDelete": "غير مصرّح لك بحذف هذا التقييم.",
+      "notFoundDelete": "لم يتم العثور على هذا التقييم أو تم حذفه مسبقًا.",
+      "failedDelete": "تعذّر حذف تقييم المعلم. يُرجى المحاولة مرة أخرى لاحقًا."
     },
     "error": {
       "notFound": "الصفحة غير موجودة (404)."
@@ -464,6 +469,23 @@
       "quickSave": "حفظ العلامة",
       "quickSaved": "حُفظت علامة {{name}}. يمكنك إدخال علامة الطالب التالي.",
       "unconfirmedSave": "لم يؤكد الخادم حفظ الدرجات المُرسَلة."
+    },
+    "feedback": {
+      "createTitle": "إضافة تقييم",
+      "createDescription": "أضف تقييمًا أكاديميًا لطالب في هذه الشعبة.",
+      "updateTitle": "تعديل التقييم",
+      "updateDescription": "حدّث تفاصيل التقييم الأكاديمي ثم احفظ التغييرات.",
+      "selectStudent": "اختر طالبًا",
+      "selectCurriculum": "اختر منهجًا دراسيًا",
+      "curriculumOptional": "المنهج الدراسي (اختياري)",
+      "generalFeedbackOption": "تقييم عام (بدون منهج)",
+      "summaryPlaceholder": "اكتب ملخص التقييم...",
+      "studentRequired": "يُرجى اختيار طالب.",
+      "summaryRequired": "الملخص مطلوب.",
+      "failedLoadStudents": "تعذّر تحميل طلاب الشعبة. يُرجى المحاولة مرة أخرى.",
+      "failedLoadCurriculums": "تعذّر تحميل المناهج الدراسية. يُرجى المحاولة مرة أخرى.",
+      "failedCreate": "تعذّر إرسال التقييم. يُرجى المحاولة مرة أخرى.",
+      "failedUpdate": "تعذّر تحديث التقييم. يُرجى المحاولة مرة أخرى."
     }
   }
 }

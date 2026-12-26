@@ -87,7 +87,7 @@ export default function GradePage() {
 
   return (
     <>
-      <div className="w-full min-h-screen bg-white p-8">
+      <div>
         <PageHeader
           title={t('pages.grades.title')}
           description={t('pages.grades.description')}

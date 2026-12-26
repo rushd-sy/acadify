@@ -5,3 +5,6 @@ export * from './notification-query.dto';
 export * from './paginated-notifications.dto';
 export * from './unread-count.dto';
 export * from './read-all-notifications-result.dto';
+export * from './telegram-link.dto';
+export * from './notification-settings.dto';
+export * from './update-notification-settings.dto';

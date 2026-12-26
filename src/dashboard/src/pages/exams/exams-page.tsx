@@ -9,6 +9,7 @@ import DeleteModal from '@/components/ui/delete-modal';
 import ExamModal from '@/components/exam/exam-modal';
 import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { examService } from '@/services/exam.service';
+import { formatDate } from '@/utils/date.util';
 import type { ExamDto } from 'dtos';
 import { useTranslation } from 'react-i18next';
 
@@ -118,16 +119,15 @@ export default function ExamsPage() {
       header: t('common.fields.date'),
       accessorKey: 'date',
       sortable: true,
-      cell: (exam) =>
-        new Date(exam.date).toLocaleDateString(i18n.resolvedLanguage),
+      cell: (exam) => formatDate(exam.date, i18n.resolvedLanguage),
       sortValue: (exam) => new Date(exam.date).getTime(),
     },
     {
-      id: 'curriculumId',
-      header: t('common.fields.curriculumId'),
-      accessorKey: 'curriculumId',
+      id: 'curriculum',
+      header: t('common.fields.curriculum'),
       sortable: true,
-      cell: (exam) => exam.curriculumId ?? '—',
+      cell: (exam) => exam.curriculum?.name ?? '—',
+      sortValue: (exam) => exam.curriculum?.name ?? null,
     },
     {
       id: 'minScore',
@@ -162,7 +162,7 @@ export default function ExamsPage() {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white p-8">
+    <div>
       <div className="w-full min-w-0">
         <PageHeader
           title={t('pages.exams.title')}

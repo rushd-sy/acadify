@@ -30,5 +30,6 @@
   min-width: 0;
   flex: 1;
   overflow-y: auto;
-  background-color: var(--background);
+  background-color: var(--card);
+  padding: 2rem;
 }

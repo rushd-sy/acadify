@@ -103,4 +103,31 @@ export class TeacherFeedbackService {
 
     return this.mapper.toDto(updatedFeedback);
   }
+
+  async delete(id: number, currentUserId: number): Promise<void> {
+    const isTeacherActive =
+      await this.repository.isTeacherActive(currentUserId);
+
+    if (!isTeacherActive) {
+      throw new ForbiddenException('Only active teachers can delete feedback.');
+    }
+
+    const feedback = await this.repository.findActiveById(id);
+
+    if (!feedback) {
+      throw new NotFoundException('Teacher feedback not found.');
+    }
+
+    if (feedback.generatedBy !== currentUserId) {
+      throw new ForbiddenException(
+        'You are not allowed to delete this feedback.',
+      );
+    }
+
+    const isDeleted = await this.repository.deleteById(id, currentUserId);
+
+    if (!isDeleted) {
+      throw new NotFoundException('Teacher feedback not found.');
+    }
+  }
 }

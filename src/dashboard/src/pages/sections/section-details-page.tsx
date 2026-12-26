@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Pencil } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { RowActionsMenu } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { PageHeader } from '@/components/ui/page-header';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -260,7 +263,7 @@ export default function SectionDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Spinner />
       </div>
     );
@@ -268,7 +271,7 @@ export default function SectionDetailsPage() {
 
   if (error || !section) {
     return (
-      <div className="p-8 text-center text-destructive">
+      <div className="text-center text-destructive">
         {error || t('pages.sections.studentNotFound')}
       </div>
     );
@@ -365,78 +368,70 @@ export default function SectionDetailsPage() {
   ];
 
   return (
-    <div className="min-h-screen w-full bg-white p-8">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">{section.name}</h1>
+    <div className="space-y-8">
+      <PageHeader
+        title={section.name}
+        description={t('pages.sections.overviewDescription')}
+        backTo={{
+          href: '/sections',
+          label: t('pages.sections.backToSections'),
+        }}
+        actions={[
+          {
+            label: t('pages.sections.edit'),
+            variant: 'secondary',
+            icon: <Pencil className="size-4" />,
+            onClick: () => setIsEditModalOpen(true),
+          },
+          {
+            label: t('pages.sections.addFeedback'),
+            variant: 'default',
+            onClick: () => setIsAddFeedbackModalOpen(true),
+          },
+        ]}
+      />
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('pages.sections.overviewDescription')}
-          </p>
-        </div>
+      <Card>
+        <CardContent className="p-6 sm:p-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('common.fields.academicYear')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {section.academicYear}
+              </p>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => setIsAddFeedbackModalOpen(true)}
-            className="shrink-0 gap-2"
-          >
-            {t('pages.sections.addFeedback')}
-          </Button>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('common.fields.grade')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {section.grade?.name ?? '—'}
+              </p>
+            </div>
 
-          <Button
-            variant="secondary"
-            onClick={() => setIsEditModalOpen(true)}
-            className="shrink-0 gap-2"
-          >
-            {t('pages.sections.edit')}
-          </Button>
-        </div>
-      </header>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('pages.sections.teachers')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {teachersList.length}
+              </p>
+            </div>
 
-      <section className="mb-8 border-b border-border pb-8">
-        <h2 className="mb-4 text-lg font-semibold text-foreground">
-          {t('pages.sections.overview')}
-        </h2>
-
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('common.fields.academicYear')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {section.academicYear}
-            </p>
+            <div>
+              <span className="text-sm font-medium text-muted-foreground">
+                {t('pages.sections.students')}
+              </span>
+              <p className="mt-1 text-lg font-semibold text-foreground">
+                {studentsList.length}
+              </p>
+            </div>
           </div>
-
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('common.fields.grade')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {section.grade?.name ?? '—'}
-            </p>
-          </div>
-
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('pages.sections.teachers')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {teachersList.length}
-            </p>
-          </div>
-
-          <div>
-            <span className="text-sm font-medium text-muted-foreground">
-              {t('pages.sections.students')}
-            </span>
-            <p className="mt-1 text-lg font-semibold text-foreground">
-              {studentsList.length}
-            </p>
-          </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       <section className="mb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
