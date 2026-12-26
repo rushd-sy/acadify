@@ -20,7 +20,10 @@ import {
   AssignmentNotFoundError,
   DuplicateAssignmentError,
 } from '../domain/section.errors';
-import { NotificationEventPublisher } from '../../notification/events';
+import {
+  NOTIFICATION_EVENT_TYPES,
+  NotificationEventPublisher,
+} from '../../notification/events';
 
 @Injectable()
 export class SectionService {
@@ -275,14 +278,17 @@ export class SectionService {
       throw error;
     }
 
-    await this.notificationEventPublisher.publishTeacherCurriculumAssigned({
-      sectionId,
-      sectionName: section.name,
-      academicYear: section.academicYear,
-      teacherId: data.teacherId,
-      curriculumId: data.curriculumId,
-      actorUserId: actionById,
-    });
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.TEACHER_CURRICULUM_ASSIGNED,
+      {
+        sectionId,
+        sectionName: section.name,
+        academicYear: section.academicYear,
+        teacherId: data.teacherId,
+        curriculumId: data.curriculumId,
+        actorUserId: actionById,
+      },
+    );
   }
 
   async removeTeacherFromSection(
@@ -322,15 +328,17 @@ export class SectionService {
       );
     }
 
-    await this.notificationEventPublisher.publishTeacherCurriculumRemoved({
-      sectionId,
-      sectionName: section.name,
-      academicYear: section.academicYear,
-      teacherId,
-      curriculumId,
-      recipientUserIds: [teacherId],
-      actorUserId: actionById,
-    });
+    await this.notificationEventPublisher.publish(
+      NOTIFICATION_EVENT_TYPES.TEACHER_CURRICULUM_REMOVED,
+      {
+        sectionId,
+        sectionName: section.name,
+        academicYear: section.academicYear,
+        teacherId,
+        curriculumId,
+        actorUserId: actionById,
+      },
+    );
   }
 
   async deleteSection(id: number, actionById: number): Promise<void> {

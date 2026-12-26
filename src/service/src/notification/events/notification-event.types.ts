@@ -67,24 +67,16 @@ export interface TeacherCurriculumRemovedEventPayload {
   academicYear: string;
   teacherId: number;
   curriculumId: number;
-  recipientUserIds: number[];
   actorUserId: number;
 }
 
 export interface StudentCreatedEventPayload {
   studentId: number;
-  firstName: string;
-  lastName: string;
-  email: string;
   actorUserId: number;
 }
 
 export interface TeacherCreatedEventPayload {
   teacherId: number;
-  firstName: string;
-  lastName: string;
-  email: string;
-  degree: string;
   actorUserId: number;
 }
 

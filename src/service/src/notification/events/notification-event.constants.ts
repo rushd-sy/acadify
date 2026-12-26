@@ -11,13 +11,3 @@ export const NOTIFICATION_EVENT_TYPES = {
 
 export type NotificationEventType =
   (typeof NOTIFICATION_EVENT_TYPES)[keyof typeof NOTIFICATION_EVENT_TYPES];
-
-export const ALL_NOTIFICATION_EVENT_TYPES: readonly NotificationEventType[] =
-  Object.values(NOTIFICATION_EVENT_TYPES);
-
-export const NOTIFICATION_QUEUES = {
-  EVENTS: 'notifications.events',
-  EVENTS_RETRY: 'notifications.events.retry',
-  EVENTS_DLQ: 'notifications.events.dlq',
-  TELEGRAM: 'notifications.telegram',
-} as const;
