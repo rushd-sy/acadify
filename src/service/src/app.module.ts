@@ -11,6 +11,7 @@ import { StudentModule } from './student/student.module';
 import { TeacherFeedbackModule } from './teacher-feedback/teacher-feedback.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { NotificationModule } from './notification/notification.module';
+import { ReminderModule } from './reminder/reminder.module';
 import { TelegramModule } from './telegram';
 
 @Module({
@@ -26,6 +27,7 @@ import { TelegramModule } from './telegram';
     MessagingModule,
     TelegramModule,
     NotificationModule,
+    ReminderModule,
   ],
   controllers: [HealthCheckController],
   providers: [PrismaService],
