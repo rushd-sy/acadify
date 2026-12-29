@@ -7,7 +7,6 @@ import {
 } from './notification-event.types';
 
 const NOTIFICATION_PUBLISH_OPTIONS = {
-  mandatory: false,
   maxAttempts: 1,
   timeoutMs: 1000,
 } as const;

@@ -129,6 +129,16 @@ export interface RawPublishParams {
   headers?: Record<string, string | number | boolean>;
 }
 
+export interface RawQueueBindingParams {
+  queue: string;
+  routingKeys: string[];
+  durable: boolean;
+  queueType: QueueType;
+  deadLetter: boolean;
+  deliveryLimit?: number;
+  arguments?: Record<string, string | number>;
+}
+
 export interface RawConsumerParams {
   queue: string;
   routingKeys: string[];
@@ -160,6 +170,10 @@ export class RabbitMqConnectionManager
   private readonly inFlightDrainWaiters = new Set<() => void>();
   private readonly pendingRetryWaits = new Set<PendingRetryWait>();
   private readonly consumers = new Map<string, ConsumerRegistration>();
+  private readonly publisherQueueBindings = new Map<
+    string,
+    RawQueueBindingParams
+  >();
   private readonly ownedDlqs = new Map<string, string>();
   private readonly retiringDlqs = new Map<string, string>();
   private readonly retiringWrappersByWrapper = new Map<
@@ -609,6 +623,7 @@ export class RabbitMqConnectionManager
     }
 
     this.consumers.clear();
+    this.publisherQueueBindings.clear();
     this.ownedDlqs.clear();
     this.retiringDlqs.clear();
     this.releaseAllRetiringWrappers();
@@ -682,6 +697,23 @@ export class RabbitMqConnectionManager
     return Boolean(
       this.connectionManager?.isConnected() && this.activePublisherChannel,
     );
+  }
+
+  async registerQueueBinding(params: RawQueueBindingParams): Promise<void> {
+    if (!this.config.url) {
+      throw new MessagingConfigurationError(
+        'Cannot register queue binding: RABBITMQ_URL is not configured',
+      );
+    }
+
+    this.publisherQueueBindings.set(params.queue, params);
+
+    if (this.activePublisherChannel && this.connectionManager?.isConnected()) {
+      await this.assertQueueBindingOnChannel(
+        this.activePublisherChannel,
+        params,
+      );
+    }
   }
 
   async publishOnce(params: RawPublishParams): Promise<void> {
@@ -1184,6 +1216,59 @@ export class RabbitMqConnectionManager
     return `${this.config.exchange}${MESSAGING_DEFAULTS.DLX_EXCHANGE_SUFFIX}`;
   }
 
+  private async assertQueueBindingOnChannel(
+    channel: amqplib.ConfirmChannel,
+    binding: RawQueueBindingParams,
+  ): Promise<void> {
+    const queueArguments: Record<string, string | number> = {
+      ...(binding.arguments ?? {}),
+    };
+
+    if (binding.queueType === 'quorum') {
+      queueArguments['x-queue-type'] = 'quorum';
+    }
+
+    if (binding.deadLetter) {
+      const dlxExchange = this.getDlxExchangeName();
+      const dlqName = `${binding.queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`;
+
+      await channel.assertExchange(
+        dlxExchange,
+        MESSAGING_DEFAULTS.DLX_EXCHANGE_TYPE,
+        { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+      );
+
+      await channel.assertQueue(dlqName, {
+        durable: true,
+        ...(binding.queueType === 'quorum'
+          ? { arguments: { 'x-queue-type': 'quorum' } }
+          : {}),
+      });
+      await channel.bindQueue(dlqName, dlxExchange, dlqName);
+
+      queueArguments['x-dead-letter-exchange'] = dlxExchange;
+      queueArguments['x-dead-letter-routing-key'] = dlqName;
+      if (binding.queueType === 'quorum') {
+        queueArguments['x-dead-letter-strategy'] = 'at-least-once';
+        queueArguments['x-overflow'] = 'reject-publish';
+        if (binding.deliveryLimit !== undefined) {
+          queueArguments['x-delivery-limit'] = binding.deliveryLimit;
+        }
+      }
+    }
+
+    await channel.assertQueue(binding.queue, {
+      durable: binding.durable,
+      ...(Object.keys(queueArguments).length > 0
+        ? { arguments: queueArguments }
+        : {}),
+    });
+
+    for (const routingKey of binding.routingKeys) {
+      await channel.bindQueue(binding.queue, this.config.exchange, routingKey);
+    }
+  }
+
   private async setupPublisherChannel(
     channel: amqplib.ConfirmChannel,
     ownerWrapper: ChannelWrapper,
@@ -1198,6 +1283,10 @@ export class RabbitMqConnectionManager
       MESSAGING_DEFAULTS.DLX_EXCHANGE_TYPE,
       { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
     );
+
+    for (const binding of this.publisherQueueBindings.values()) {
+      await this.assertQueueBindingOnChannel(channel, binding);
+    }
 
     const channelState: PublisherChannelState = { closed: false };
     this.publisherChannelStates.set(channel, channelState);

@@ -4,6 +4,10 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { TelegramModule } from '../telegram';
 import { NotificationController } from './api/notification.controller';
 import { TelegramWebhookController } from './api/telegram-webhook.controller';
+import {
+  NotificationEventConsumer,
+  TelegramDeliveryJobPublisher,
+} from './consumer';
 import { NotificationRepository } from './data/notification.repository';
 import { TelegramConnectionRepository } from './data/telegram-connection.repository';
 import { NotificationEventPublisher } from './events';
@@ -28,6 +32,8 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
     NotificationRecipientResolver,
     NotificationTemplateBuilder,
     NotificationEventProcessor,
+    TelegramDeliveryJobPublisher,
+    NotificationEventConsumer,
     TelegramLinkingService,
     TelegramConnectionRepository,
     TelegramConnectionMapper,

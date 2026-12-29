@@ -34,7 +34,6 @@ describe('NotificationEventPublisher', () => {
     const [routingKey, event, options] = messagingService.publish.mock.calls[0];
     expect(routingKey).toBe(NOTIFICATION_EVENT_TYPES.STUDENT_CREATED);
     expect(options).toEqual({
-      mandatory: false,
       maxAttempts: 1,
       timeoutMs: 1000,
     });
