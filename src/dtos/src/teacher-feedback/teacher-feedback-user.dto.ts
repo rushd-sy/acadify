@@ -3,4 +3,5 @@ export class TeacherFeedbackUserDto {
   firstName!: string;
   lastName!: string;
   email!: string;
+  isTeacher!: boolean;
 }

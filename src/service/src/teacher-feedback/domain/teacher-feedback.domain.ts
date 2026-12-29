@@ -12,6 +12,7 @@ export interface TeacherFeedbackUserInfo {
   firstName: string;
   lastName: string;
   email: string;
+  isTeacher: boolean;
 }
 
 type TeacherFeedbackProps = {

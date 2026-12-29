@@ -13,7 +13,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Separator } from '@/components/ui/separator';
 import { useDeleteModal } from '@/hooks/use-delete-modal';
 import { useNumericParam } from '@/hooks/use-numeric-param';
-import { getApiErrorMessage } from '@/lib/api-error.util';
 import { useAuth } from '@/providers/auth.context';
 import { teacherFeedbackService } from '@/services/teacher-feedback.service';
 import { formatDateTime } from '@/utils/date.util';
@@ -90,10 +89,7 @@ export default function TeacherFeedbackDetailsPage() {
             setFetchError(null);
           } else {
             setIsNotFound(false);
-            setFetchError(
-              getApiErrorMessage(error) ??
-                t('pages.feedback.failedLoadDetails'),
-            );
+            setFetchError(t('pages.feedback.failedLoadDetails'));
           }
         }
       })
@@ -263,25 +259,44 @@ export default function TeacherFeedbackDetailsPage() {
               <span className="text-sm font-medium text-muted-foreground">
                 {t('common.fields.author')}
               </span>
-              <Link
-                to={`/teachers/${feedback.generatedByUser.id}`}
-                className="group flex w-fit items-center gap-3"
-              >
-                <Avatar
-                  firstName={feedback.generatedByUser.firstName}
-                  lastName={feedback.generatedByUser.lastName}
-                  size="sm"
-                />
-                <div className="flex flex-col">
-                  <span className="text-lg font-semibold text-primary group-hover:underline">
-                    {feedback.generatedByUser.firstName}{' '}
-                    {feedback.generatedByUser.lastName}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {feedback.generatedByUser.email}
-                  </span>
+              {feedback.generatedByUser.isTeacher ? (
+                <Link
+                  to={`/teachers/${feedback.generatedByUser.id}`}
+                  className="group flex w-fit items-center gap-3"
+                >
+                  <Avatar
+                    firstName={feedback.generatedByUser.firstName}
+                    lastName={feedback.generatedByUser.lastName}
+                    size="sm"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-lg font-semibold text-primary group-hover:underline">
+                      {feedback.generatedByUser.firstName}{' '}
+                      {feedback.generatedByUser.lastName}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {feedback.generatedByUser.email}
+                    </span>
+                  </div>
+                </Link>
+              ) : (
+                <div className="flex w-fit items-center gap-3">
+                  <Avatar
+                    firstName={feedback.generatedByUser.firstName}
+                    lastName={feedback.generatedByUser.lastName}
+                    size="sm"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-lg font-semibold">
+                      {feedback.generatedByUser.firstName}{' '}
+                      {feedback.generatedByUser.lastName}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {feedback.generatedByUser.email}
+                    </span>
+                  </div>
                 </div>
-              </Link>
+              )}
             </div>
 
             <div className="flex flex-col gap-1">
