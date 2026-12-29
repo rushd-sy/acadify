@@ -8,9 +8,6 @@ import {
 } from '../domain/reminder.errors';
 import { ReminderHandlerRegistry } from './reminder-handler.registry';
 
-/**
- * Resolves and dispatches reminders to their registered type handlers.
- */
 @Injectable()
 export class ReminderDispatcherService {
   constructor(

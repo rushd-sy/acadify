@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Reminder as PrismaReminder } from '@prisma/client';
 import { ReminderKind } from '../domain/reminder.constants';
 import { ReminderDomain } from '../domain/reminder.domain';
+import { InvalidReminderDataError } from '../domain/reminder.errors';
 
 @Injectable()
 export class ReminderMapper {
@@ -31,9 +32,14 @@ export class ReminderMapper {
   private toPayloadRecord(
     value: Prisma.JsonValue,
   ): Record<string, unknown> | null {
-    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    if (value === null) {
+      return null;
+    }
+    if (typeof value === 'object' && !Array.isArray(value)) {
       return value;
     }
-    return null;
+    throw new InvalidReminderDataError(
+      'Persisted reminder payload must be a JSON object or null.',
+    );
   }
 }

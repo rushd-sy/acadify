@@ -9,9 +9,6 @@ import {
   InvalidReminderDataError,
 } from '../domain/reminder.errors';
 
-/**
- * Registry mapping reminder type keys to their corresponding handlers.
- */
 @Injectable()
 export class ReminderHandlerRegistry {
   private readonly handlers = new Map<string, RegisteredReminderHandler>();
@@ -38,22 +35,8 @@ export class ReminderHandlerRegistry {
     });
   }
 
-  unregister(type: string): boolean {
-    const normalizedType = ReminderDomain.normalizeType(type);
-    return this.handlers.delete(normalizedType);
-  }
-
-  has(type: string): boolean {
-    const normalizedType = ReminderDomain.normalizeType(type);
-    return this.handlers.has(normalizedType);
-  }
-
   get(type: string): RegisteredReminderHandler | undefined {
     const normalizedType = ReminderDomain.normalizeType(type);
     return this.handlers.get(normalizedType);
-  }
-
-  getRegisteredTypes(): string[] {
-    return Array.from(this.handlers.keys());
   }
 }
