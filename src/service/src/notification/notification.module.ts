@@ -9,6 +9,11 @@ import { TelegramConnectionRepository } from './data/telegram-connection.reposit
 import { NotificationEventPublisher } from './events';
 import { NotificationMapper } from './mappers/notification.mapper';
 import { TelegramConnectionMapper } from './mappers/telegram-connection.mapper';
+import {
+  NotificationEventProcessor,
+  NotificationRecipientResolver,
+  NotificationTemplateBuilder,
+} from './processing';
 import { NotificationService } from './services/notification.service';
 import { TelegramLinkingService } from './services/telegram-linking.service';
 
@@ -20,10 +25,17 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
     NotificationRepository,
     NotificationMapper,
     NotificationEventPublisher,
+    NotificationRecipientResolver,
+    NotificationTemplateBuilder,
+    NotificationEventProcessor,
     TelegramLinkingService,
     TelegramConnectionRepository,
     TelegramConnectionMapper,
   ],
-  exports: [NotificationService, NotificationEventPublisher],
+  exports: [
+    NotificationService,
+    NotificationEventPublisher,
+    NotificationEventProcessor,
+  ],
 })
 export class NotificationModule {}

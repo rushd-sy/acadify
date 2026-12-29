@@ -91,18 +91,24 @@ export interface NotificationEventPayloadMap {
   [NOTIFICATION_EVENT_TYPES.TEACHER_CREATED]: TeacherCreatedEventPayload;
 }
 
-export type NotificationDomainEvent<
-  TEventType extends NotificationEventType = NotificationEventType,
+export type SpecificNotificationDomainEvent<
+  TEventType extends NotificationEventType,
 > = MessagingEvent<NotificationEventPayloadMap[TEventType]> & {
   eventType: TEventType;
 };
+
+export type NotificationDomainEvent<
+  TEventType extends NotificationEventType = NotificationEventType,
+> = {
+  [K in TEventType]: SpecificNotificationDomainEvent<K>;
+}[TEventType];
 
 export function createNotificationEvent<
   TEventType extends NotificationEventType,
 >(
   eventType: TEventType,
   payload: NotificationEventPayloadMap[TEventType],
-): NotificationDomainEvent<TEventType> {
+): SpecificNotificationDomainEvent<TEventType> {
   return {
     eventId: randomUUID(),
     eventType,
