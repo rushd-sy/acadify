@@ -20,6 +20,10 @@ import {
   InvalidNotificationEventError,
   NotificationEventConsumer,
 } from './notification-event.consumer';
+import type {
+  FailureHandlingOutcome,
+  NotificationEventFailureHandler,
+} from './notification-event-failure.handler';
 import type { TelegramDeliveryJobPublisher } from './telegram-delivery-job.publisher';
 
 describe('NotificationEventConsumer', () => {
@@ -54,6 +58,12 @@ describe('NotificationEventConsumer', () => {
     const publishJobs = jest
       .fn<Promise<void>, [unknown]>()
       .mockResolvedValue(undefined);
+    const ensureRetryTopology = jest
+      .fn<Promise<void>, []>()
+      .mockResolvedValue(undefined);
+    const handleFailure = jest
+      .fn<Promise<FailureHandlingOutcome>, [unknown, MessageContext, unknown]>()
+      .mockResolvedValue('retry');
 
     const consumer = new NotificationEventConsumer(
       {
@@ -67,6 +77,10 @@ describe('NotificationEventConsumer', () => {
         ensureTopology,
         publishJobs,
       } as unknown as TelegramDeliveryJobPublisher,
+      {
+        ensureRetryTopology,
+        handleFailure,
+      } as unknown as NotificationEventFailureHandler,
     );
 
     return {
@@ -77,6 +91,8 @@ describe('NotificationEventConsumer', () => {
       process,
       ensureTopology,
       publishJobs,
+      ensureRetryTopology,
+      handleFailure,
     };
   }
 
@@ -88,28 +104,39 @@ describe('NotificationEventConsumer', () => {
     const warnSpy = jest
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
-    const { consumer, isConfigured, ensureTopology, consume } = createHarness();
+    const {
+      consumer,
+      isConfigured,
+      ensureTopology,
+      ensureRetryTopology,
+      consume,
+    } = createHarness();
     isConfigured.mockReturnValue(false);
 
     await consumer.onModuleInit();
 
     expect(ensureTopology).not.toHaveBeenCalled();
+    expect(ensureRetryTopology).not.toHaveBeenCalled();
     expect(consume).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('RABBITMQ_URL is not configured'),
     );
   });
 
-  it('ensures telegram topology, registers notifications.events consumer with all 8 routing keys, and cancels on destroy', async () => {
-    const { consumer, ensureTopology, consume, cancel } = createHarness();
+  it('ensures telegram and retry topology, registers notifications.events consumer with DLQ enabled, and cancels on destroy', async () => {
+    const { consumer, ensureTopology, ensureRetryTopology, consume, cancel } =
+      createHarness();
 
     await consumer.onModuleInit();
 
     expect(ensureTopology).toHaveBeenCalledTimes(1);
+    expect(ensureRetryTopology).toHaveBeenCalledTimes(1);
     expect(consume).toHaveBeenCalledWith(
       {
         queue: NOTIFICATION_QUEUES.EVENTS,
         routingKeys: [...ALL_NOTIFICATION_EVENT_TYPES],
+        deadLetter: true,
+        requeueOnError: true,
         registrationMode: 'background',
       },
       expect.any(Function),
@@ -121,7 +148,7 @@ describe('NotificationEventConsumer', () => {
 
   it('processes valid events and publishes outstanding Telegram jobs before returning for ACK', async () => {
     const callOrder: string[] = [];
-    const { consumer, process, publishJobs } = createHarness();
+    const { consumer, process, publishJobs, handleFailure } = createHarness();
 
     const outstandingJobs = [
       {
@@ -167,30 +194,36 @@ describe('NotificationEventConsumer', () => {
 
     expect(callOrder).toEqual(['process', 'publishJobs']);
     expect(publishJobs).toHaveBeenCalledWith(outstandingJobs);
+    expect(handleFailure).not.toHaveBeenCalled();
   });
 
-  it('throws InvalidNotificationEventError for malformed events without processing or publishing', async () => {
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { consumer, process, publishJobs } = createHarness();
+  it('routes malformed events through failureHandler and resolves for ACK only after DLQ publish succeeds', async () => {
+    const { consumer, process, publishJobs, handleFailure } = createHarness();
+    handleFailure.mockResolvedValueOnce('dlq');
+
+    const invalidEvent = {
+      eventId: 'evt-bad',
+      eventType: 'unknown.event',
+      occurredAt: '2026-12-30T00:00:00.000Z',
+      payload: { actorUserId: 1 },
+    };
 
     await expect(
-      consumer.handleEvent(
-        {
-          eventId: 'evt-bad',
-          eventType: 'unknown.event',
-          occurredAt: '2026-12-30T00:00:00.000Z',
-          payload: { actorUserId: 1 },
-        },
-        baseContext,
-      ),
-    ).rejects.toThrow(InvalidNotificationEventError);
+      consumer.handleEvent(invalidEvent, baseContext),
+    ).resolves.toBeUndefined();
 
     expect(process).not.toHaveBeenCalled();
     expect(publishJobs).not.toHaveBeenCalled();
+    expect(handleFailure).toHaveBeenCalledWith(
+      invalidEvent,
+      baseContext,
+      expect.any(InvalidNotificationEventError),
+    );
   });
 
-  it('rejects when Telegram job publishing fails so the original event is not acknowledged', async () => {
-    const { consumer, process, publishJobs } = createHarness();
+  it('routes temporary processing or Telegram publish failures through failureHandler before resolving for ACK', async () => {
+    const { consumer, process, publishJobs, handleFailure } = createHarness();
+    const publishError = new Error('Publish confirm failed');
 
     process.mockResolvedValue({
       eventId: 'evt-1',
@@ -213,7 +246,36 @@ describe('NotificationEventConsumer', () => {
         },
       ],
     });
-    publishJobs.mockRejectedValueOnce(new Error('Publish confirm failed'));
+    publishJobs.mockRejectedValueOnce(publishError);
+
+    const event = {
+      eventId: 'evt-1',
+      eventType: NOTIFICATION_EVENT_TYPES.STUDENT_CREATED,
+      occurredAt: '2026-12-30T00:00:00.000Z',
+      payload: { studentId: 10, actorUserId: 1 },
+    };
+
+    await expect(
+      consumer.handleEvent(event, { ...baseContext, redelivered: true }),
+    ).resolves.toBeUndefined();
+
+    expect(handleFailure).toHaveBeenCalledWith(
+      event,
+      { ...baseContext, redelivered: true },
+      publishError,
+    );
+  });
+
+  it('rethrows when retry/DLQ publication fails so the original message is NOT acknowledged', async () => {
+    const errorSpy = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const { consumer, process, handleFailure } = createHarness();
+
+    process.mockRejectedValueOnce(new Error('DB temporarily unavailable'));
+    handleFailure.mockRejectedValueOnce(
+      new Error('Failed to confirm retry publish'),
+    );
 
     await expect(
       consumer.handleEvent(
@@ -223,8 +285,12 @@ describe('NotificationEventConsumer', () => {
           occurredAt: '2026-12-30T00:00:00.000Z',
           payload: { studentId: 10, actorUserId: 1 },
         },
-        { ...baseContext, redelivered: true },
+        baseContext,
       ),
-    ).rejects.toThrow('Publish confirm failed');
+    ).rejects.toThrow('Failed to confirm retry publish');
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('leaving original message unacknowledged'),
+    );
   });
 });

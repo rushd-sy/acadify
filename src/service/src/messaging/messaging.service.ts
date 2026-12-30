@@ -131,6 +131,24 @@ export class MessagingService {
     }
 
     const normalizedRoutingKey = this.validateRoutingKey(routingKey);
+    const exchange =
+      options.exchange === undefined
+        ? undefined
+        : assertAmqpShortString(
+            options.exchange,
+            'exchange',
+            MessagingValidationError,
+          );
+    const expirationMs =
+      options.expirationMs === undefined
+        ? undefined
+        : assertIntegerRange(
+            options.expirationMs,
+            'expirationMs',
+            MESSAGING_LIMITS.PUBLISH_TIMEOUT_MIN_MS,
+            MESSAGING_LIMITS.MAX_NODE_TIMER_MS,
+            MessagingValidationError,
+          );
 
     const maxAttempts = assertIntegerRange(
       options.maxAttempts ?? this.config.publishAttempts,
@@ -201,11 +219,13 @@ export class MessagingService {
 
       try {
         await this.connectionManager.publishOnce({
+          exchange,
           routingKey: normalizedRoutingKey,
           content: payloadBuffer,
           eventId: envelope.eventId,
           mandatory,
           persistent,
+          expirationMs,
           timeoutMs,
           correlationId,
           headers,
@@ -340,6 +360,30 @@ export class MessagingService {
       `Failed to publish event after ${maxAttempts} attempt(s): ${lastSummary}`,
       maxAttempts,
     );
+  }
+
+  async publishToDeadLetterQueue<TPayload = unknown>(
+    sourceQueue: string,
+    event: MessagingEvent<TPayload>,
+    options: Omit<PublishOptions, 'exchange' | 'mandatory'> = {},
+  ): Promise<void> {
+    const normalizedQueue = assertAmqpShortString(
+      sourceQueue,
+      'sourceQueue',
+      MessagingValidationError,
+    );
+    const dlxExchange = `${this.config.exchange}${MESSAGING_DEFAULTS.DLX_EXCHANGE_SUFFIX}`;
+    const dlqRoutingKey = assertAmqpShortString(
+      `${normalizedQueue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`,
+      'dead-letter routing key',
+      MessagingValidationError,
+    );
+
+    await this.publish(dlqRoutingKey, event, {
+      ...options,
+      exchange: dlxExchange,
+      mandatory: true,
+    });
   }
 
   async consume<TPayload = unknown>(
@@ -537,6 +581,9 @@ export class MessagingService {
           typeof message.properties.correlationId === 'string'
             ? message.properties.correlationId
             : undefined,
+        headers: this.isRecord(message.properties.headers)
+          ? { ...message.properties.headers }
+          : undefined,
       };
 
       try {

@@ -119,11 +119,13 @@ interface ConsumerRegistration {
 }
 
 export interface RawPublishParams {
+  exchange?: string;
   routingKey: string;
   content: Buffer;
   eventId: string;
   mandatory: boolean;
   persistent: boolean;
+  expirationMs?: number;
   timeoutMs: number;
   correlationId?: string;
   headers?: Record<string, string | number | boolean>;
@@ -782,9 +784,11 @@ export class RabbitMqConnectionManager
         );
       }, params.timeoutMs);
 
+      const targetExchange = params.exchange ?? this.config.exchange;
+
       const pendingEntry: PendingPublish = {
         eventId: params.eventId,
-        exchange: this.config.exchange,
+        exchange: targetExchange,
         routingKey: params.routingKey,
         channel,
         channelState,
@@ -800,6 +804,9 @@ export class RabbitMqConnectionManager
       const publishOptions: amqplib.Options.Publish = {
         persistent: params.persistent,
         mandatory: params.mandatory,
+        ...(params.expirationMs !== undefined
+          ? { expiration: String(params.expirationMs) }
+          : {}),
         contentType: 'application/json',
         contentEncoding: 'utf-8',
         messageId: params.eventId,
@@ -813,7 +820,7 @@ export class RabbitMqConnectionManager
 
       try {
         const hasBufferSpace = channel.publish(
-          this.config.exchange,
+          targetExchange,
           params.routingKey,
           params.content,
           publishOptions,

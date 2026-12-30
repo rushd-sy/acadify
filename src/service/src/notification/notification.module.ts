@@ -6,6 +6,7 @@ import { NotificationController } from './api/notification.controller';
 import { TelegramWebhookController } from './api/telegram-webhook.controller';
 import {
   NotificationEventConsumer,
+  NotificationEventFailureHandler,
   TelegramDeliveryJobPublisher,
 } from './consumer';
 import { NotificationRepository } from './data/notification.repository';
@@ -33,6 +34,7 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
     NotificationTemplateBuilder,
     NotificationEventProcessor,
     TelegramDeliveryJobPublisher,
+    NotificationEventFailureHandler,
     NotificationEventConsumer,
     TelegramLinkingService,
     TelegramConnectionRepository,

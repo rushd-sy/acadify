@@ -15,17 +15,14 @@ import {
   NOTIFICATION_QUEUES,
 } from '../events/notification-event.constants';
 import { NotificationEventProcessor } from '../processing/notification-event.processor';
+import {
+  InvalidNotificationEventError,
+  NotificationEventFailureHandler,
+} from './notification-event-failure.handler';
 import { isValidNotificationDomainEvent } from './notification-event.validator';
 import { TelegramDeliveryJobPublisher } from './telegram-delivery-job.publisher';
 
-export class InvalidNotificationEventError extends Error {
-  constructor(eventType: string, eventId: string) {
-    super(
-      `Invalid or unsupported notification event "${eventType}" (eventId=${eventId}).`,
-    );
-    this.name = 'InvalidNotificationEventError';
-  }
-}
+export { InvalidNotificationEventError };
 
 @Injectable()
 export class NotificationEventConsumer
@@ -38,6 +35,7 @@ export class NotificationEventConsumer
     private readonly messagingService: MessagingService,
     private readonly notificationEventProcessor: NotificationEventProcessor,
     private readonly telegramDeliveryJobPublisher: TelegramDeliveryJobPublisher,
+    private readonly failureHandler: NotificationEventFailureHandler,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -48,12 +46,17 @@ export class NotificationEventConsumer
       return;
     }
 
-    await this.telegramDeliveryJobPublisher.ensureTopology();
+    await Promise.all([
+      this.telegramDeliveryJobPublisher.ensureTopology(),
+      this.failureHandler.ensureRetryTopology(),
+    ]);
 
     this.consumerHandle = await this.messagingService.consume(
       {
         queue: NOTIFICATION_QUEUES.EVENTS,
         routingKeys: [...ALL_NOTIFICATION_EVENT_TYPES],
+        deadLetter: true,
+        requeueOnError: true,
         registrationMode: 'background',
       },
       async (event, context) => {
@@ -80,20 +83,36 @@ export class NotificationEventConsumer
     event: MessagingEvent<unknown>,
     context: MessageContext,
   ): Promise<void> {
-    if (!isValidNotificationDomainEvent(event)) {
-      this.logger.warn(
-        `Rejecting invalid notification event (eventType=${event.eventType}, eventId=${event.eventId}, routingKey=${context.routingKey})`,
+    try {
+      if (!isValidNotificationDomainEvent(event)) {
+        throw new InvalidNotificationEventError(event.eventType, event.eventId);
+      }
+
+      const result = await this.notificationEventProcessor.process(event);
+      await this.telegramDeliveryJobPublisher.publishJobs(
+        result.outstandingTelegramJobs,
       );
-      throw new InvalidNotificationEventError(event.eventType, event.eventId);
+
+      this.logger.debug(
+        `Processed notification event "${event.eventType}" (eventId=${event.eventId}, recipients=${result.recipientCount}, created=${result.createdCount}, duplicates=${result.duplicateCount}, telegramJobs=${result.outstandingTelegramJobs.length})`,
+      );
+    } catch (processingError: unknown) {
+      try {
+        await this.failureHandler.handleFailure(
+          event,
+          context,
+          processingError,
+        );
+      } catch (routingError: unknown) {
+        const routingMessage =
+          routingError instanceof Error
+            ? routingError.message
+            : String(routingError);
+        this.logger.error(
+          `Failed to confirm retry/DLQ publication for notification event "${event.eventType}" (eventId=${event.eventId}); leaving original message unacknowledged: ${routingMessage}`,
+        );
+        throw routingError;
+      }
     }
-
-    const result = await this.notificationEventProcessor.process(event);
-    await this.telegramDeliveryJobPublisher.publishJobs(
-      result.outstandingTelegramJobs,
-    );
-
-    this.logger.debug(
-      `Processed notification event "${event.eventType}" (eventId=${event.eventId}, recipients=${result.recipientCount}, created=${result.createdCount}, duplicates=${result.duplicateCount}, telegramJobs=${result.outstandingTelegramJobs.length})`,
-    );
   }
 }
