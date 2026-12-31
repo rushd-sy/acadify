@@ -28,6 +28,7 @@ export class ReminderMapper {
       status: record.status as ReminderStatus,
       scheduledAt: record.scheduledAt,
       payload: this.toPayloadRecord(record.payload),
+      attemptCount: record.attemptCount,
       processingStartedAt: record.processingStartedAt,
       executedAt: record.executedAt,
       error: record.error,

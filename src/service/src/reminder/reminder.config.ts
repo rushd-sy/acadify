@@ -8,6 +8,8 @@ export interface ReminderSchedulerConfig {
   enabled: boolean;
   pollIntervalMs: number;
   batchSize: number;
+  processingTimeoutMs: number;
+  maxAttempts: number;
 }
 
 function parseBooleanEnv(
@@ -91,6 +93,20 @@ export function loadReminderSchedulerConfig(
       REMINDER_SCHEDULER_DEFAULTS.BATCH_SIZE,
       REMINDER_SCHEDULER_LIMITS.BATCH_SIZE_MIN,
       REMINDER_SCHEDULER_LIMITS.BATCH_SIZE_MAX,
+    ),
+    processingTimeoutMs: parseIntegerEnv(
+      env,
+      'REMINDER_PROCESSING_TIMEOUT_MS',
+      REMINDER_SCHEDULER_DEFAULTS.PROCESSING_TIMEOUT_MS,
+      REMINDER_SCHEDULER_LIMITS.PROCESSING_TIMEOUT_MIN_MS,
+      REMINDER_SCHEDULER_LIMITS.MAX_NODE_TIMER_MS,
+    ),
+    maxAttempts: parseIntegerEnv(
+      env,
+      'REMINDER_MAX_ATTEMPTS',
+      REMINDER_SCHEDULER_DEFAULTS.MAX_ATTEMPTS,
+      REMINDER_SCHEDULER_LIMITS.MAX_ATTEMPTS_MIN,
+      REMINDER_SCHEDULER_LIMITS.MAX_ATTEMPTS_MAX,
     ),
   };
 }

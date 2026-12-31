@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ReminderKind, ReminderStatus } from '../domain/reminder.constants';
+import {
+  REMINDER_SCHEDULER_DEFAULTS,
+  ReminderKind,
+  ReminderStatus,
+} from '../domain/reminder.constants';
 import { ReminderDomain } from '../domain/reminder.domain';
 import { InvalidReminderDataError } from '../domain/reminder.errors';
 import { ReminderMapper } from '../mappers/reminder.mapper';
@@ -27,6 +31,7 @@ export class ReminderRepository {
         status: reminder.status,
         scheduledAt: reminder.scheduledAt,
         payload: this.mapper.toPrismaPayload(reminder.payload),
+        attemptCount: reminder.attemptCount,
         processingStartedAt: reminder.processingStartedAt,
         executedAt: reminder.executedAt,
         error: reminder.error,
@@ -70,6 +75,8 @@ export class ReminderRepository {
     asOf: Date,
     limit: number,
     updatedBy: number,
+    processingTimeoutMs: number = REMINDER_SCHEDULER_DEFAULTS.PROCESSING_TIMEOUT_MS,
+    maxAttempts: number = REMINDER_SCHEDULER_DEFAULTS.MAX_ATTEMPTS,
   ): Promise<ReminderDomain[]> {
     if (!(asOf instanceof Date) || Number.isNaN(asOf.getTime())) {
       throw new InvalidReminderDataError('asOf must be a valid Date instance.');
@@ -79,14 +86,56 @@ export class ReminderRepository {
         'Claim limit must be a positive integer.',
       );
     }
+    if (
+      !Number.isSafeInteger(processingTimeoutMs) ||
+      processingTimeoutMs <= 0
+    ) {
+      throw new InvalidReminderDataError(
+        'processingTimeoutMs must be a positive integer.',
+      );
+    }
+    if (!Number.isSafeInteger(maxAttempts) || maxAttempts <= 0) {
+      throw new InvalidReminderDataError(
+        'maxAttempts must be a positive integer.',
+      );
+    }
 
-    const candidates = await this.prisma.reminder.findMany({
+    const staleBefore = new Date(asOf.getTime() - processingTimeoutMs);
+
+    await this.prisma.reminder.updateMany({
       where: {
         archivedAt: null,
         kind: ReminderKind.ONE_TIME,
-        status: ReminderStatus.PENDING,
-        scheduledAt: { lte: asOf },
+        status: ReminderStatus.PROCESSING,
+        processingStartedAt: { lte: staleBefore },
+        attemptCount: { gte: maxAttempts },
       },
+      data: {
+        status: ReminderStatus.FAILED,
+        executedAt: asOf,
+        error: 'Reminder execution timed out after maximum attempts.',
+        updatedBy,
+      },
+    });
+
+    const claimableWhere: Prisma.ReminderWhereInput = {
+      archivedAt: null,
+      kind: ReminderKind.ONE_TIME,
+      OR: [
+        {
+          status: ReminderStatus.PENDING,
+          scheduledAt: { lte: asOf },
+        },
+        {
+          status: ReminderStatus.PROCESSING,
+          processingStartedAt: { lte: staleBefore },
+          attemptCount: { lt: maxAttempts },
+        },
+      ],
+    };
+
+    const candidates = await this.prisma.reminder.findMany({
+      where: claimableWhere,
       orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
@@ -97,14 +146,12 @@ export class ReminderRepository {
       const result = await this.prisma.reminder.updateMany({
         where: {
           id: candidate.id,
-          archivedAt: null,
-          kind: ReminderKind.ONE_TIME,
-          status: ReminderStatus.PENDING,
-          scheduledAt: { lte: asOf },
+          ...claimableWhere,
         },
         data: {
           status: ReminderStatus.PROCESSING,
           processingStartedAt: asOf,
+          attemptCount: { increment: 1 },
           updatedBy,
         },
       });
@@ -126,6 +173,21 @@ export class ReminderRepository {
     }
 
     return claimed;
+  }
+
+  async markForRetry(
+    id: number,
+    errorMessage: string,
+    updatedBy: number,
+  ): Promise<ReminderDomain | null> {
+    const normalizedError = ReminderDomain.normalizeError(errorMessage);
+    return this.transitionProcessingStatus(id, {
+      status: ReminderStatus.PENDING,
+      processingStartedAt: null,
+      executedAt: null,
+      error: normalizedError,
+      updatedBy,
+    });
   }
 
   async markCompleted(

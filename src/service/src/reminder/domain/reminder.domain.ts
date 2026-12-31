@@ -13,6 +13,7 @@ export interface ReminderProps {
   status: ReminderStatus;
   scheduledAt: Date;
   payload: Record<string, unknown> | null;
+  attemptCount: number;
   processingStartedAt: Date | null;
   executedAt: Date | null;
   error: string | null;
@@ -39,6 +40,7 @@ export class ReminderDomain extends TraceableDomain {
   status: ReminderStatus;
   scheduledAt: Date;
   payload: Record<string, unknown> | null;
+  attemptCount: number;
   processingStartedAt: Date | null;
   executedAt: Date | null;
   error: string | null;
@@ -51,6 +53,7 @@ export class ReminderDomain extends TraceableDomain {
     this.status = input.status;
     this.scheduledAt = new Date(input.scheduledAt.getTime());
     this.payload = input.payload;
+    this.attemptCount = input.attemptCount;
     this.processingStartedAt = input.processingStartedAt
       ? new Date(input.processingStartedAt.getTime())
       : null;
@@ -94,6 +97,7 @@ export class ReminderDomain extends TraceableDomain {
       status: ReminderStatus.PENDING,
       scheduledAt: input.scheduledAt,
       payload,
+      attemptCount: 0,
       processingStartedAt: null,
       executedAt: null,
       error: null,
@@ -119,6 +123,11 @@ export class ReminderDomain extends TraceableDomain {
     if (!Object.values(ReminderStatus).includes(input.status)) {
       throw new InvalidReminderDataError(
         `Invalid reminder status: ${String(input.status)}.`,
+      );
+    }
+    if (!Number.isSafeInteger(input.attemptCount) || input.attemptCount < 0) {
+      throw new InvalidReminderDataError(
+        `Invalid reminder attemptCount: ${String(input.attemptCount)}.`,
       );
     }
     return new ReminderDomain(input);

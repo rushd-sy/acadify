@@ -297,6 +297,7 @@ model Reminder {
   status              String    @default("PENDING")
   scheduledAt         DateTime
   payload             Json?
+  attemptCount        Int       @default(0)
   processingStartedAt DateTime?
   executedAt          DateTime?
   error               String?
@@ -310,4 +311,5 @@ model Reminder {
   @@index([type, kind])
   @@index([archivedAt, scheduledAt])
   @@index([archivedAt, status, kind, scheduledAt])
+  @@index([archivedAt, status, kind, processingStartedAt])
 }

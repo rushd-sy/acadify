@@ -18,6 +18,7 @@ describe('ReminderRepository', () => {
       status: ReminderStatus.PENDING,
       scheduledAt,
       payload: { entityId: 5 },
+      attemptCount: 0,
       processingStartedAt: null,
       executedAt: null,
       error: null,
@@ -77,6 +78,7 @@ describe('ReminderRepository', () => {
           status: ReminderStatus.PENDING,
           scheduledAt,
           payload: Prisma.DbNull,
+          attemptCount: 0,
           processingStartedAt: null,
           executedAt: null,
           error: null,
@@ -165,58 +167,150 @@ describe('ReminderRepository', () => {
   });
 
   describe('claimDueOneTimeReminders', () => {
-    it('claims due PENDING one-time reminders atomically and skips already-claimed candidates', async () => {
+    it('finalizes exhausted stale PROCESSING reminders, claims due PENDING and stale PROCESSING reminders atomically, and increments attemptCount', async () => {
       const { prismaMocks, repository } = createHarness();
-      const asOf = new Date('2026-12-30T09:05:00.000Z');
+      const asOf = new Date('2026-12-30T09:10:00.000Z');
+      const processingTimeoutMs = 300_000;
+      const maxAttempts = 3;
+      const staleBefore = new Date('2026-12-30T09:05:00.000Z');
       const first = makeRecord({ id: 11 });
-      const second = makeRecord({ id: 12 });
+      const stale = makeRecord({
+        id: 12,
+        status: ReminderStatus.PROCESSING,
+        processingStartedAt: new Date('2026-12-30T09:04:00.000Z'),
+        attemptCount: 1,
+      });
+      const alreadyClaimed = makeRecord({ id: 13 });
 
-      prismaMocks.reminder.findMany.mockResolvedValue([first, second]);
       prismaMocks.reminder.updateMany
-        .mockResolvedValueOnce({ count: 1 })
-        .mockResolvedValueOnce({ count: 0 });
-      prismaMocks.reminder.findFirst.mockResolvedValueOnce(
-        makeRecord({
-          id: 11,
-          status: ReminderStatus.PROCESSING,
-          processingStartedAt: asOf,
-          updatedBy: 0,
-        }),
+        .mockResolvedValueOnce({ count: 1 }) // expire exhausted stale PROCESSING
+        .mockResolvedValueOnce({ count: 1 }) // claim first
+        .mockResolvedValueOnce({ count: 1 }) // reclaim stale
+        .mockResolvedValueOnce({ count: 0 }); // skip alreadyClaimed
+      prismaMocks.reminder.findMany.mockResolvedValue([
+        first,
+        stale,
+        alreadyClaimed,
+      ]);
+      prismaMocks.reminder.findFirst
+        .mockResolvedValueOnce(
+          makeRecord({
+            id: 11,
+            status: ReminderStatus.PROCESSING,
+            processingStartedAt: asOf,
+            attemptCount: 1,
+            updatedBy: 0,
+          }),
+        )
+        .mockResolvedValueOnce(
+          makeRecord({
+            id: 12,
+            status: ReminderStatus.PROCESSING,
+            processingStartedAt: asOf,
+            attemptCount: 2,
+            updatedBy: 0,
+          }),
+        );
+
+      const claimed = await repository.claimDueOneTimeReminders(
+        asOf,
+        25,
+        0,
+        processingTimeoutMs,
+        maxAttempts,
       );
 
-      const claimed = await repository.claimDueOneTimeReminders(asOf, 25, 0);
-
+      expect(prismaMocks.reminder.updateMany).toHaveBeenNthCalledWith(1, {
+        where: {
+          archivedAt: null,
+          kind: ReminderKind.ONE_TIME,
+          status: ReminderStatus.PROCESSING,
+          processingStartedAt: { lte: staleBefore },
+          attemptCount: { gte: maxAttempts },
+        },
+        data: {
+          status: ReminderStatus.FAILED,
+          executedAt: asOf,
+          error: 'Reminder execution timed out after maximum attempts.',
+          updatedBy: 0,
+        },
+      });
       expect(prismaMocks.reminder.findMany).toHaveBeenCalledWith({
         where: {
           archivedAt: null,
           kind: ReminderKind.ONE_TIME,
-          status: ReminderStatus.PENDING,
-          scheduledAt: { lte: asOf },
+          OR: [
+            {
+              status: ReminderStatus.PENDING,
+              scheduledAt: { lte: asOf },
+            },
+            {
+              status: ReminderStatus.PROCESSING,
+              processingStartedAt: { lte: staleBefore },
+              attemptCount: { lt: maxAttempts },
+            },
+          ],
         },
         orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
         take: 25,
       });
-      expect(prismaMocks.reminder.updateMany).toHaveBeenNthCalledWith(1, {
+      expect(prismaMocks.reminder.updateMany).toHaveBeenNthCalledWith(2, {
         where: {
           id: 11,
           archivedAt: null,
           kind: ReminderKind.ONE_TIME,
-          status: ReminderStatus.PENDING,
-          scheduledAt: { lte: asOf },
+          OR: [
+            {
+              status: ReminderStatus.PENDING,
+              scheduledAt: { lte: asOf },
+            },
+            {
+              status: ReminderStatus.PROCESSING,
+              processingStartedAt: { lte: staleBefore },
+              attemptCount: { lt: maxAttempts },
+            },
+          ],
         },
         data: {
           status: ReminderStatus.PROCESSING,
           processingStartedAt: asOf,
+          attemptCount: { increment: 1 },
           updatedBy: 0,
         },
       });
-      expect(claimed).toHaveLength(1);
+      expect(prismaMocks.reminder.updateMany).toHaveBeenNthCalledWith(3, {
+        where: {
+          id: 12,
+          archivedAt: null,
+          kind: ReminderKind.ONE_TIME,
+          OR: [
+            {
+              status: ReminderStatus.PENDING,
+              scheduledAt: { lte: asOf },
+            },
+            {
+              status: ReminderStatus.PROCESSING,
+              processingStartedAt: { lte: staleBefore },
+              attemptCount: { lt: maxAttempts },
+            },
+          ],
+        },
+        data: {
+          status: ReminderStatus.PROCESSING,
+          processingStartedAt: asOf,
+          attemptCount: { increment: 1 },
+          updatedBy: 0,
+        },
+      });
+      expect(claimed).toHaveLength(2);
       expect(claimed[0].id).toBe(11);
-      expect(claimed[0].status).toBe(ReminderStatus.PROCESSING);
-      expect(claimed[0].processingStartedAt).toEqual(asOf);
+      expect(claimed[0].attemptCount).toBe(1);
+      expect(claimed[1].id).toBe(12);
+      expect(claimed[1].attemptCount).toBe(2);
+      expect(claimed[1].processingStartedAt).toEqual(asOf);
     });
 
-    it('rejects invalid asOf or non-positive limit', async () => {
+    it('rejects invalid asOf, non-positive limit, timeout, or maxAttempts', async () => {
       const { repository } = createHarness();
 
       await expect(
@@ -226,10 +320,56 @@ describe('ReminderRepository', () => {
       await expect(
         repository.claimDueOneTimeReminders(now, 0, 0),
       ).rejects.toBeInstanceOf(InvalidReminderDataError);
+
+      await expect(
+        repository.claimDueOneTimeReminders(now, 10, 0, 0, 3),
+      ).rejects.toBeInstanceOf(InvalidReminderDataError);
+
+      await expect(
+        repository.claimDueOneTimeReminders(now, 10, 0, 1000, 0),
+      ).rejects.toBeInstanceOf(InvalidReminderDataError);
     });
   });
 
   describe('execution status updates', () => {
+    it('returns a PROCESSING reminder to PENDING for retry with normalized error message', async () => {
+      const { prismaMocks, repository } = createHarness();
+      prismaMocks.reminder.updateMany.mockResolvedValue({ count: 1 });
+      prismaMocks.reminder.findFirst.mockResolvedValue(
+        makeRecord({
+          status: ReminderStatus.PENDING,
+          attemptCount: 1,
+          processingStartedAt: null,
+          executedAt: null,
+          error: 'Temporary outage',
+          updatedBy: 0,
+        }),
+      );
+
+      const updated = await repository.markForRetry(
+        11,
+        '  Temporary outage  ',
+        0,
+      );
+
+      expect(prismaMocks.reminder.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 11,
+          archivedAt: null,
+          status: ReminderStatus.PROCESSING,
+        },
+        data: {
+          status: ReminderStatus.PENDING,
+          processingStartedAt: null,
+          executedAt: null,
+          error: 'Temporary outage',
+          updatedBy: 0,
+        },
+      });
+      expect(updated?.status).toBe(ReminderStatus.PENDING);
+      expect(updated?.processingStartedAt).toBeNull();
+      expect(updated?.error).toBe('Temporary outage');
+    });
     it('marks a PROCESSING reminder as COMPLETED with executedAt', async () => {
       const { prismaMocks, repository } = createHarness();
       const executedAt = new Date('2026-12-30T09:05:02.000Z');

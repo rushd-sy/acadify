@@ -21,6 +21,7 @@ import { ReminderDispatcherService } from './reminder-dispatcher.service';
 export interface TriggerDueRemindersResult {
   claimedCount: number;
   completedCount: number;
+  retriedCount: number;
   failedCount: number;
 }
 
@@ -48,7 +49,7 @@ export class ReminderSchedulerService
 
     this.isShuttingDown = false;
     this.logger.log(
-      `Starting one-time reminder scheduler (pollIntervalMs=${this.config.pollIntervalMs}, batchSize=${this.config.batchSize})`,
+      `Starting one-time reminder scheduler (pollIntervalMs=${this.config.pollIntervalMs}, batchSize=${this.config.batchSize}, processingTimeoutMs=${this.config.processingTimeoutMs}, maxAttempts=${this.config.maxAttempts})`,
     );
     this.scheduleNextTick(0);
   }
@@ -100,9 +101,12 @@ export class ReminderSchedulerService
       asOf,
       this.config.batchSize,
       REMINDER_SYSTEM_ACTOR_ID,
+      this.config.processingTimeoutMs,
+      this.config.maxAttempts,
     );
 
     let completedCount = 0;
+    let retriedCount = 0;
     let failedCount = 0;
 
     for (const reminder of dueReminders) {
@@ -125,41 +129,63 @@ export class ReminderSchedulerService
         completedCount += 1;
 
         this.logger.log(
-          `Executed one-time reminder id=${reminder.id} type="${reminder.type}" scheduledAt=${reminder.scheduledAt.toISOString()} executedAt=${executedAt.toISOString()}`,
+          `Executed one-time reminder id=${reminder.id} type="${reminder.type}" attempt=${reminder.attemptCount}/${this.config.maxAttempts} scheduledAt=${reminder.scheduledAt.toISOString()} executedAt=${executedAt.toISOString()}`,
         );
       } catch (error: unknown) {
         const executedAt = new Date();
         const errorMessage = this.formatErrorMessage(error);
-        await this.persistExecutionOutcomeSafely(
-          reminder.id,
-          ReminderStatus.FAILED,
-          () =>
-            this.reminderRepository.markFailed(
-              reminder.id,
-              errorMessage,
-              REMINDER_SYSTEM_ACTOR_ID,
-              executedAt,
-            ),
-        );
-        failedCount += 1;
+        if (reminder.attemptCount < this.config.maxAttempts) {
+          await this.persistExecutionOutcomeSafely(
+            reminder.id,
+            ReminderStatus.PENDING,
+            () =>
+              this.reminderRepository.markForRetry(
+                reminder.id,
+                errorMessage,
+                REMINDER_SYSTEM_ACTOR_ID,
+              ),
+          );
+          retriedCount += 1;
 
-        this.logger.error(
-          `Failed one-time reminder id=${reminder.id} type="${reminder.type}" scheduledAt=${reminder.scheduledAt.toISOString()}: ${errorMessage}`,
-          error instanceof Error ? error.stack : undefined,
-        );
+          this.logger.warn(
+            `Retrying one-time reminder id=${reminder.id} type="${reminder.type}" attempt=${reminder.attemptCount}/${this.config.maxAttempts} scheduledAt=${reminder.scheduledAt.toISOString()}: ${errorMessage}`,
+          );
+        } else {
+          await this.persistExecutionOutcomeSafely(
+            reminder.id,
+            ReminderStatus.FAILED,
+            () =>
+              this.reminderRepository.markFailed(
+                reminder.id,
+                errorMessage,
+                REMINDER_SYSTEM_ACTOR_ID,
+                executedAt,
+              ),
+          );
+          failedCount += 1;
+
+          this.logger.error(
+            `Failed one-time reminder id=${reminder.id} type="${reminder.type}" attempt=${reminder.attemptCount}/${this.config.maxAttempts} scheduledAt=${reminder.scheduledAt.toISOString()}: ${errorMessage}`,
+            error instanceof Error ? error.stack : undefined,
+          );
+        }
       }
     }
 
     return {
       claimedCount: dueReminders.length,
       completedCount,
+      retriedCount,
       failedCount,
     };
   }
 
   private async persistExecutionOutcomeSafely(
     id: number,
-    targetStatus: ReminderStatus.COMPLETED | ReminderStatus.FAILED,
+    targetStatus:
+      | ReminderStatus.COMPLETED
+      | ReminderStatus.PENDING
+      | ReminderStatus.FAILED,
     persist: () => Promise<ReminderDomain | null>,
   ): Promise<void> {
     try {

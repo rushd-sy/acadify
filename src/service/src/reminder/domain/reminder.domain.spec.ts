@@ -26,6 +26,7 @@ describe('ReminderDomain', () => {
     expect(reminder.scheduledAt).toEqual(scheduledAt);
     expect(reminder.scheduledAt).not.toBe(scheduledAt);
     expect(reminder.payload).toEqual({ entityId: 42 });
+    expect(reminder.attemptCount).toBe(0);
     expect(reminder.processingStartedAt).toBeNull();
     expect(reminder.executedAt).toBeNull();
     expect(reminder.error).toBeNull();
@@ -51,6 +52,7 @@ describe('ReminderDomain', () => {
       status: ReminderStatus.COMPLETED,
       scheduledAt,
       payload: null,
+      attemptCount: 1,
       processingStartedAt: scheduledAt,
       executedAt: scheduledAt,
       error: null,
@@ -58,6 +60,42 @@ describe('ReminderDomain', () => {
       createdAt: scheduledAt,
     });
     expect(completed.isDue(new Date('2026-12-30T09:01:00.000Z'))).toBe(false);
+  });
+
+  it('rejects negative or non-integer attemptCount in fromPersistence', () => {
+    expect(() =>
+      ReminderDomain.fromPersistence({
+        id: 2,
+        type: 'sample.reminder',
+        kind: ReminderKind.ONE_TIME,
+        status: ReminderStatus.PENDING,
+        scheduledAt,
+        payload: null,
+        attemptCount: -1,
+        processingStartedAt: null,
+        executedAt: null,
+        error: null,
+        createdBy: 1,
+        createdAt: scheduledAt,
+      }),
+    ).toThrow(InvalidReminderDataError);
+
+    expect(() =>
+      ReminderDomain.fromPersistence({
+        id: 2,
+        type: 'sample.reminder',
+        kind: ReminderKind.ONE_TIME,
+        status: ReminderStatus.PENDING,
+        scheduledAt,
+        payload: null,
+        attemptCount: 1.5,
+        processingStartedAt: null,
+        executedAt: null,
+        error: null,
+        createdBy: 1,
+        createdAt: scheduledAt,
+      }),
+    ).toThrow(InvalidReminderDataError);
   });
 
   it('normalizes and truncates error messages safely', () => {

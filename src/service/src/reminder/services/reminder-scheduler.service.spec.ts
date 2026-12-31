@@ -28,6 +28,7 @@ describe('ReminderSchedulerService', () => {
       status: ReminderStatus;
       scheduledAt: Date;
       payload: Record<string, unknown> | null;
+      attemptCount: number;
       processingStartedAt: Date | null;
       executedAt: Date | null;
       error: string | null;
@@ -42,6 +43,7 @@ describe('ReminderSchedulerService', () => {
       scheduledAt: overrides.scheduledAt ?? scheduledAt,
       payload:
         overrides.payload !== undefined ? overrides.payload : { examId: 1 },
+      attemptCount: overrides.attemptCount ?? 0,
       processingStartedAt: overrides.processingStartedAt ?? null,
       executedAt: overrides.executedAt ?? null,
       error: overrides.error ?? null,
@@ -57,6 +59,8 @@ describe('ReminderSchedulerService', () => {
       enabled: true,
       pollIntervalMs: 1000,
       batchSize: 50,
+      processingTimeoutMs: 300_000,
+      maxAttempts: 3,
       ...configOverrides,
     };
 
@@ -64,11 +68,15 @@ describe('ReminderSchedulerService', () => {
       create: jest.fn<Promise<ReminderDomain>, [ReminderDomain]>(),
       claimDueOneTimeReminders: jest.fn<
         Promise<ReminderDomain[]>,
-        [Date, number, number]
+        [Date, number, number, number?, number?]
       >(),
       markCompleted: jest.fn<
         Promise<ReminderDomain | null>,
         [number, number, Date?]
+      >(),
+      markForRetry: jest.fn<
+        Promise<ReminderDomain | null>,
+        [number, string, number]
       >(),
       markFailed: jest.fn<
         Promise<ReminderDomain | null>,
@@ -149,6 +157,7 @@ describe('ReminderSchedulerService', () => {
     const claimed = makePersistedReminder({
       id: 10,
       status: ReminderStatus.PROCESSING,
+      attemptCount: 1,
       processingStartedAt: dueAt,
     });
     repositoryMock.claimDueOneTimeReminders.mockResolvedValue([claimed]);
@@ -156,6 +165,7 @@ describe('ReminderSchedulerService', () => {
       makePersistedReminder({
         id: 10,
         status: ReminderStatus.COMPLETED,
+        attemptCount: 1,
         processingStartedAt: dueAt,
         executedAt: dueAt,
       }),
@@ -167,6 +177,8 @@ describe('ReminderSchedulerService', () => {
       dueAt,
       25,
       REMINDER_SYSTEM_ACTOR_ID,
+      300_000,
+      3,
     );
     expect(handlerMock).toHaveBeenCalledTimes(1);
     expect(handlerMock.mock.calls[0][0]).toBe(claimed);
@@ -177,10 +189,12 @@ describe('ReminderSchedulerService', () => {
       REMINDER_SYSTEM_ACTOR_ID,
       expect.any(Date),
     );
+    expect(repositoryMock.markForRetry).not.toHaveBeenCalled();
     expect(repositoryMock.markFailed).not.toHaveBeenCalled();
     expect(summary).toEqual({
       claimedCount: 1,
       completedCount: 1,
+      retriedCount: 0,
       failedCount: 0,
     });
     expect(logSpy).toHaveBeenCalledWith(
@@ -188,10 +202,15 @@ describe('ReminderSchedulerService', () => {
     );
   });
 
-  it('isolates handler and missing-handler failures, persists FAILED status, and continues processing remaining due reminders', async () => {
-    const { repositoryMock, registry, scheduler } = createHarness();
+  it('retries failed reminders below maxAttempts, marks exhausted reminders FAILED, and continues processing remaining due reminders', async () => {
+    const { repositoryMock, registry, scheduler } = createHarness({
+      maxAttempts: 3,
+    });
     const errorSpy = jest
       .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
@@ -212,23 +231,36 @@ describe('ReminderSchedulerService', () => {
       id: 1,
       type: 'unregistered.reminder',
       status: ReminderStatus.PROCESSING,
+      attemptCount: 3,
     });
-    const crashingReminder = makePersistedReminder({
+    const retryableReminder = makePersistedReminder({
       id: 2,
       type: 'failing.reminder',
       status: ReminderStatus.PROCESSING,
+      attemptCount: 1,
+    });
+    const exhaustedReminder = makePersistedReminder({
+      id: 4,
+      type: 'failing.reminder',
+      status: ReminderStatus.PROCESSING,
+      attemptCount: 3,
     });
     const workingReminder = makePersistedReminder({
       id: 3,
       type: 'working.reminder',
       status: ReminderStatus.PROCESSING,
+      attemptCount: 1,
     });
 
     repositoryMock.claimDueOneTimeReminders.mockResolvedValue([
       missingHandlerReminder,
-      crashingReminder,
+      retryableReminder,
+      exhaustedReminder,
       workingReminder,
     ]);
+    repositoryMock.markForRetry.mockResolvedValue(
+      makePersistedReminder({ status: ReminderStatus.PENDING }),
+    );
     repositoryMock.markFailed.mockResolvedValue(
       makePersistedReminder({ status: ReminderStatus.FAILED }),
     );
@@ -239,10 +271,17 @@ describe('ReminderSchedulerService', () => {
     const summary = await scheduler.triggerDueReminders(dueAt);
 
     expect(summary).toEqual({
-      claimedCount: 3,
+      claimedCount: 4,
       completedCount: 1,
+      retriedCount: 1,
       failedCount: 2,
     });
+    expect(repositoryMock.markForRetry).toHaveBeenCalledTimes(1);
+    expect(repositoryMock.markForRetry).toHaveBeenCalledWith(
+      2,
+      'downstream handler crash',
+      REMINDER_SYSTEM_ACTOR_ID,
+    );
     expect(repositoryMock.markFailed).toHaveBeenNthCalledWith(
       1,
       1,
@@ -252,7 +291,7 @@ describe('ReminderSchedulerService', () => {
     );
     expect(repositoryMock.markFailed).toHaveBeenNthCalledWith(
       2,
-      2,
+      4,
       'downstream handler crash',
       REMINDER_SYSTEM_ACTOR_ID,
       expect.any(Date),
@@ -263,11 +302,14 @@ describe('ReminderSchedulerService', () => {
       REMINDER_SYSTEM_ACTOR_ID,
       expect.any(Date),
     );
+    expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
 
   it('does not fail the batch if persisting completion/failure status errors or returns null', async () => {
-    const { repositoryMock, registry, scheduler } = createHarness();
+    const { repositoryMock, registry, scheduler } = createHarness({
+      maxAttempts: 1,
+    });
     const warnSpy = jest
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
@@ -293,11 +335,13 @@ describe('ReminderSchedulerService', () => {
         id: 1,
         type: 'ok.reminder',
         status: ReminderStatus.PROCESSING,
+        attemptCount: 1,
       }),
       makePersistedReminder({
         id: 2,
         type: 'bad.reminder',
         status: ReminderStatus.PROCESSING,
+        attemptCount: 1,
       }),
     ]);
     repositoryMock.markCompleted.mockResolvedValue(null);
@@ -308,6 +352,7 @@ describe('ReminderSchedulerService', () => {
     expect(summary).toEqual({
       claimedCount: 2,
       completedCount: 1,
+      retriedCount: 0,
       failedCount: 1,
     });
     expect(warnSpy).toHaveBeenCalledWith(
@@ -392,6 +437,7 @@ describe('ReminderSchedulerService', () => {
       status: ReminderStatus.PENDING,
       scheduledAt,
       payload: { examId: 9 },
+      attemptCount: 0,
       processingStartedAt: null,
       executedAt: null,
       error: null,
@@ -412,12 +458,14 @@ describe('ReminderSchedulerService', () => {
           .mockResolvedValueOnce({
             ...record,
             status: ReminderStatus.PROCESSING,
+            attemptCount: 1,
             processingStartedAt: dueAt,
             updatedBy: REMINDER_SYSTEM_ACTOR_ID,
           })
           .mockResolvedValueOnce({
             ...record,
             status: ReminderStatus.COMPLETED,
+            attemptCount: 1,
             processingStartedAt: dueAt,
             executedAt: dueAt,
             updatedBy: REMINDER_SYSTEM_ACTOR_ID,
@@ -435,6 +483,8 @@ describe('ReminderSchedulerService', () => {
         enabled: false,
         pollIntervalMs: 1000,
         batchSize: 10,
+        processingTimeoutMs: 300_000,
+        maxAttempts: 3,
       })
       .compile();
 
@@ -459,6 +509,7 @@ describe('ReminderSchedulerService', () => {
     expect(result).toEqual({
       claimedCount: 1,
       completedCount: 1,
+      retriedCount: 0,
       failedCount: 0,
     });
     expect(handle).toHaveBeenCalledTimes(1);
