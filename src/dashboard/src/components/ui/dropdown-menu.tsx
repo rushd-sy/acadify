@@ -1,5 +1,5 @@
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
-import { MoreHorizontal } from 'lucide-react';
+import { Eye, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
@@ -23,9 +23,29 @@ export function RowActionsMenu({
   label,
   triggerClassName,
 }: RowActionsMenuProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dir = (i18n.resolvedLanguage ?? i18n.language) === 'ar' ? 'rtl' : 'ltr';
+
+  const defaultIcons = new Map([
+    [t('common.actions.viewDetails'), Eye],
+    [t('common.actions.viewProfile'), Eye],
+    [t('common.actions.view'), Eye],
+    [t('common.actions.edit'), Pencil],
+    [t('common.actions.delete'), Trash2],
+  ]);
+
+  const resolveItemIcon = (item: ActionItem) => {
+    if (item.icon !== undefined) {
+      return item.icon;
+    }
+    const Icon = defaultIcons.get(item.label);
+    return Icon ? (
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+    ) : null;
+  };
+
   return (
-    <DropdownMenuPrimitive.Root>
+    <DropdownMenuPrimitive.Root dir={dir}>
       <DropdownMenuPrimitive.Trigger asChild>
         <button
           type="button"
@@ -57,7 +77,7 @@ export function RowActionsMenu({
                   'text-destructive focus:bg-destructive/10 focus:text-destructive',
               )}
             >
-              {item.icon}
+              {resolveItemIcon(item)}
               {item.label}
             </DropdownMenuPrimitive.Item>
           ))}
