@@ -23,3 +23,9 @@ export class ReminderHandlerNotFoundError extends ReminderDomainError {
     super(`No reminder handler is registered for type "${type}".`);
   }
 }
+
+export class ReminderConfigurationError extends ReminderDomainError {
+  constructor(message: string) {
+    super(message);
+  }
+}

@@ -1,13 +1,21 @@
 import { TraceableDomain } from '../../utils/traceable.domain';
-import { ReminderKind } from './reminder.constants';
+import {
+  REMINDER_SCHEDULER_LIMITS,
+  ReminderKind,
+  ReminderStatus,
+} from './reminder.constants';
 import { InvalidReminderDataError } from './reminder.errors';
 
 export interface ReminderProps {
   id: number;
   type: string;
   kind: ReminderKind;
+  status: ReminderStatus;
   scheduledAt: Date;
   payload: Record<string, unknown> | null;
+  processingStartedAt: Date | null;
+  executedAt: Date | null;
+  error: string | null;
   createdBy: number;
   createdAt: Date;
   updatedBy?: number;
@@ -28,16 +36,28 @@ export class ReminderDomain extends TraceableDomain {
   id: number;
   type: string;
   kind: ReminderKind;
+  status: ReminderStatus;
   scheduledAt: Date;
   payload: Record<string, unknown> | null;
+  processingStartedAt: Date | null;
+  executedAt: Date | null;
+  error: string | null;
 
   private constructor(input: ReminderProps) {
     super(input);
     this.id = input.id;
     this.type = input.type;
     this.kind = input.kind;
+    this.status = input.status;
     this.scheduledAt = new Date(input.scheduledAt.getTime());
     this.payload = input.payload;
+    this.processingStartedAt = input.processingStartedAt
+      ? new Date(input.processingStartedAt.getTime())
+      : null;
+    this.executedAt = input.executedAt
+      ? new Date(input.executedAt.getTime())
+      : null;
+    this.error = input.error;
   }
 
   static create(input: CreateReminderProps, createdBy: number): ReminderDomain {
@@ -71,8 +91,12 @@ export class ReminderDomain extends TraceableDomain {
       id: -1,
       type,
       kind,
+      status: ReminderStatus.PENDING,
       scheduledAt: input.scheduledAt,
       payload,
+      processingStartedAt: null,
+      executedAt: null,
+      error: null,
       createdBy,
       createdAt: new Date(),
     });
@@ -92,11 +116,37 @@ export class ReminderDomain extends TraceableDomain {
   }
 
   static fromPersistence(input: ReminderProps): ReminderDomain {
+    if (!Object.values(ReminderStatus).includes(input.status)) {
+      throw new InvalidReminderDataError(
+        `Invalid reminder status: ${String(input.status)}.`,
+      );
+    }
     return new ReminderDomain(input);
   }
 
   isOneTime(): boolean {
     return this.kind === ReminderKind.ONE_TIME;
+  }
+
+  isPending(): boolean {
+    return this.status === ReminderStatus.PENDING;
+  }
+
+  isDue(asOf: Date = new Date()): boolean {
+    return (
+      !this.archivedAt &&
+      this.status === ReminderStatus.PENDING &&
+      this.scheduledAt.getTime() <= asOf.getTime()
+    );
+  }
+
+  static normalizeError(message: string): string {
+    const trimmed = typeof message === 'string' ? message.trim() : '';
+    const normalized = trimmed || 'Unknown reminder execution error.';
+    if (normalized.length <= REMINDER_SCHEDULER_LIMITS.MAX_ERROR_LENGTH) {
+      return normalized;
+    }
+    return normalized.slice(0, REMINDER_SCHEDULER_LIMITS.MAX_ERROR_LENGTH);
   }
 
   static normalizeType(value: string): string {

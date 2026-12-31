@@ -291,11 +291,15 @@ model TelegramLinkToken {
 }
 
 model Reminder {
-  id          Int      @id @default(autoincrement())
-  type        String
-  kind        String   @default("ONE_TIME")
-  scheduledAt DateTime
-  payload     Json?
+  id                  Int       @id @default(autoincrement())
+  type                String
+  kind                String    @default("ONE_TIME")
+  status              String    @default("PENDING")
+  scheduledAt         DateTime
+  payload             Json?
+  processingStartedAt DateTime?
+  executedAt          DateTime?
+  error               String?
 
   createdAt  DateTime  @default(now())
   createdBy  Int
@@ -305,4 +309,5 @@ model Reminder {
 
   @@index([type, kind])
   @@index([archivedAt, scheduledAt])
+  @@index([archivedAt, status, kind, scheduledAt])
 }

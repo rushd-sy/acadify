@@ -1,18 +1,36 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, Reminder as PrismaReminder } from '@prisma/client';
-import { ReminderKind } from '../domain/reminder.constants';
+import { ReminderKind, ReminderStatus } from '../domain/reminder.constants';
 import { ReminderDomain } from '../domain/reminder.domain';
 import { InvalidReminderDataError } from '../domain/reminder.errors';
 
 @Injectable()
 export class ReminderMapper {
   toDomain(record: PrismaReminder): ReminderDomain {
+    if (!Object.values(ReminderKind).includes(record.kind as ReminderKind)) {
+      throw new InvalidReminderDataError(
+        `Persisted reminder kind is invalid: ${String(record.kind)}.`,
+      );
+    }
+
+    if (
+      !Object.values(ReminderStatus).includes(record.status as ReminderStatus)
+    ) {
+      throw new InvalidReminderDataError(
+        `Persisted reminder status is invalid: ${String(record.status)}.`,
+      );
+    }
+
     return ReminderDomain.fromPersistence({
       id: record.id,
       type: record.type,
       kind: record.kind as ReminderKind,
+      status: record.status as ReminderStatus,
       scheduledAt: record.scheduledAt,
       payload: this.toPayloadRecord(record.payload),
+      processingStartedAt: record.processingStartedAt,
+      executedAt: record.executedAt,
+      error: record.error,
       createdBy: record.createdBy,
       createdAt: record.createdAt,
       updatedBy: record.updatedBy ?? undefined,
