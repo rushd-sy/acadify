@@ -289,3 +289,20 @@ model TelegramLinkToken {
 
   @@index([userId, archivedAt, consumedAt])
 }
+
+model Reminder {
+  id          Int      @id @default(autoincrement())
+  type        String
+  kind        String   @default("ONE_TIME")
+  scheduledAt DateTime
+  payload     Json?
+
+  createdAt  DateTime  @default(now())
+  createdBy  Int
+  updatedAt  DateTime? @updatedAt
+  updatedBy  Int?
+  archivedAt DateTime?
+
+  @@index([type, kind])
+  @@index([archivedAt, scheduledAt])
+}
