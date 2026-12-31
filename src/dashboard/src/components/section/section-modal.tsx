@@ -24,7 +24,7 @@ export default function SectionModal({
       open={open}
       onClose={onClose}
       title={t(
-        section ? 'forms.section.updateTitle' : 'forms.section.createTitle',
+        section ? 'forms.section.titleEdit' : 'forms.section.titleCreate',
       )}
       description={
         section

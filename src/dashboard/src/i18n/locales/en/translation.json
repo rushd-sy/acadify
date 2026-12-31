@@ -18,14 +18,11 @@
     "notifications": "Notifications",
     "actions": {
       "add": "Add",
-      "create": "Create",
-      "update": "Update",
       "edit": "Edit",
       "delete": "Delete",
       "remove": "Remove",
-      "submit": "Submit",
       "cancel": "Cancel",
-      "save": "Save",
+      "save": "Save changes",
       "saveMarks": "Save Marks",
       "view": "View",
       "viewDetails": "View Details",
@@ -161,7 +158,7 @@
     "curriculums": {
       "title": "Curriculums",
       "description": "A list of available curriculums.",
-      "create": "Create Curriculum",
+      "add": "Add Curriculum",
       "loading": "Loading curriculums...",
       "empty": "No curriculums found.",
       "failedLoad": "Failed to load curriculums.",
@@ -200,7 +197,6 @@
       "failedAssignTeacher": "Failed to assign teacher. Please try again.",
       "failedRemoveStudent": "Failed to remove the student from this section. Please try again.",
       "failedRemoveTeacher": "Failed to remove the teacher from this section. Please try again.",
-      "edit": "Edit Section",
       "backToSections": "Back to Sections",
       "addStudent": "Add Student",
       "addTeacher": "Add Teacher",
@@ -248,7 +244,7 @@
     "exams": {
       "title": "Exams",
       "description": "A list of all available exams.",
-      "create": "Create Exam",
+      "add": "Add Exam",
       "loading": "Loading exams...",
       "empty": "No exams available.",
       "failedLoad": "Failed to load exams. Please try again.",
@@ -257,7 +253,6 @@
       "failedLoadSections": "Failed to load assigned sections. Please try again later.",
       "failedRefreshSections": "Sections assigned, but the list failed to refresh.",
       "details": "Exam Details",
-      "edit": "Edit Exam",
       "viewDocument": "View document",
       "noDocument": "No document attached",
       "assignedSections": "Assigned Sections ({{count}})",
@@ -308,8 +303,8 @@
   },
   "forms": {
     "curriculum": {
-      "createTitle": "Create Curriculum",
-      "updateTitle": "Update Curriculum",
+      "titleCreate": "Add Curriculum",
+      "titleEdit": "Edit Curriculum",
       "createDescription": "Fill in the details below to add a new curriculum to the system.",
       "updateDescription": "Update the curriculum details and save your changes.",
       "name": "Curriculum Name",
@@ -318,8 +313,8 @@
       "descriptionPlaceholder": "Brief description of the curriculum"
     },
     "grade": {
-      "createTitle": "Create Grade",
-      "updateTitle": "Update Grade",
+      "titleCreate": "Add Grade",
+      "titleEdit": "Edit Grade",
       "createDescription": "Fill in the details below to add a new grade to the system.",
       "updateDescription": "Update the grade details and save your changes.",
       "name": "Grade Name",
@@ -327,8 +322,8 @@
       "namePlaceholder": "e.g. 1st Grade"
     },
     "section": {
-      "createTitle": "Create Section",
-      "updateTitle": "Update Section",
+      "titleCreate": "Add Section",
+      "titleEdit": "Edit Section",
       "createDescription": "Fill in the details below to add a new section to the system.",
       "updateDescription": "Update the section details and save your changes.",
       "name": "Section Name",
@@ -344,8 +339,8 @@
       "failedLoadGrades": "Failed to load grades. Please try again."
     },
     "student": {
-      "createTitle": "Create Student",
-      "updateTitle": "Update Student",
+      "titleCreate": "Add Student",
+      "titleEdit": "Edit Student",
       "createDescription": "Fill in the details below to add a new student to the system.",
       "updateDescription": "Update the student details and save your changes.",
       "emailDescription": "The primary email used for academic notifications.",
@@ -356,8 +351,8 @@
       "passwordPlaceholder": "Enter password"
     },
     "teacher": {
-      "createTitle": "Create Teacher",
-      "updateTitle": "Update Teacher",
+      "titleCreate": "Add Teacher",
+      "titleEdit": "Edit Teacher",
       "createDescription": "Fill in the details below to add a new teacher to the system.",
       "updateDescription": "Update the teacher details and save your changes.",
       "emailDescription": "The primary email used for academic notifications.",
@@ -370,8 +365,8 @@
       "passwordPlaceholder": "Enter password"
     },
     "exam": {
-      "createTitle": "Create Exam",
-      "updateTitle": "Update Exam",
+      "titleCreate": "Add Exam",
+      "titleEdit": "Edit Exam",
       "createDescription": "Fill in the details below to add a new exam to the system.",
       "updateDescription": "Update the exam details and save your changes.",
       "titleRequired": "Title is required.",

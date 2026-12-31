@@ -109,7 +109,7 @@ export default function CurriculumsPage() {
         title={t('pages.curriculums.title')}
         description={t('pages.curriculums.description')}
         action={{
-          label: t('pages.curriculums.create'),
+          label: t('pages.curriculums.add'),
           onClick: () => setIsModalOpen(true),
         }}
       />

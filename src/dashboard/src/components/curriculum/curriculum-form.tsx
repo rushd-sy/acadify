@@ -160,7 +160,7 @@ export function CurriculumForm({
           {isPending ? (
             <Spinner className="text-black" />
           ) : (
-            t('common.actions.submit')
+            t(curriculum ? 'common.actions.save' : 'common.actions.add')
           )}
         </Button>
       </DialogFooter>

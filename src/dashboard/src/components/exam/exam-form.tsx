@@ -347,7 +347,7 @@ export function ExamForm({
           {isPending ? (
             <Spinner className="text-black" />
           ) : (
-            t('common.actions.submit')
+            t(exam ? 'common.actions.save' : 'common.actions.add')
           )}
         </Button>
       </DialogFooter>

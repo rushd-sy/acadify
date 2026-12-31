@@ -23,7 +23,7 @@ export default function ExamModal({
     <FormDialog
       open={open}
       onClose={onClose}
-      title={t(exam ? 'forms.exam.updateTitle' : 'forms.exam.createTitle')}
+      title={t(exam ? 'forms.exam.titleEdit' : 'forms.exam.titleCreate')}
       description={
         exam
           ? t('forms.exam.updateDescription')

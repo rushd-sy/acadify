@@ -262,7 +262,7 @@ export function StudentForm({
           {isPending ? (
             <Spinner className="text-black" />
           ) : (
-            t('common.actions.submit')
+            t(student ? 'common.actions.save' : 'common.actions.add')
           )}
         </Button>
       </DialogFooter>

@@ -23,9 +23,7 @@ export default function GradeModal({
     return null;
   }
 
-  const title = t(
-    grade ? 'forms.grade.updateTitle' : 'forms.grade.createTitle',
-  );
+  const title = t(grade ? 'forms.grade.titleEdit' : 'forms.grade.titleCreate');
   const description = grade
     ? t('forms.grade.updateDescription')
     : t('forms.grade.createDescription');

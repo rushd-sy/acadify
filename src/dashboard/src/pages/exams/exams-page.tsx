@@ -168,7 +168,7 @@ export default function ExamsPage() {
           title={t('pages.exams.title')}
           description={t('pages.exams.description')}
           action={{
-            label: t('pages.exams.create'),
+            label: t('pages.exams.add'),
             onClick: () => {
               setExamToEdit(null);
               setIsModalOpen(true);

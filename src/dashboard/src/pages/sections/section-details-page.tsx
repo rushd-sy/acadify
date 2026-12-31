@@ -378,7 +378,7 @@ export default function SectionDetailsPage() {
         }}
         actions={[
           {
-            label: t('pages.sections.edit'),
+            label: t('common.actions.edit'),
             variant: 'secondary',
             icon: <Pencil className="size-4" />,
             onClick: () => setIsEditModalOpen(true),
