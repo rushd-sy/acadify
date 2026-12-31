@@ -17,6 +17,13 @@ export class TelegramDeliveryJobPublisher {
     });
   }
 
+  /**
+   * Publishes outstanding Telegram jobs with at-least-once delivery semantics.
+   * Each job uses a deterministic `eventId` (`telegram:<notificationId>:<eventId>`)
+   * so the downstream Telegram delivery worker can skip duplicates (via
+   * `Notification.telegramStatus` and/or `eventId`) if a partial publish failure
+   * causes the source event to be retried.
+   */
   async publishJobs(jobs: OutstandingTelegramDeliveryJob[]): Promise<void> {
     for (const job of jobs) {
       const event: MessagingEvent<TelegramDeliveryJobPayload> = {

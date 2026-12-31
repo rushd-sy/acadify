@@ -73,27 +73,38 @@ describe('NotificationEventFailureHandler', () => {
     });
   });
 
-  it('computes exponential backoff delays capped at maxDelayMs', () => {
+  it('computes exponential backoff delays across 7 retries reaching the 5-minute cap', () => {
     const { handler } = createHarness();
 
+    expect(NOTIFICATION_RETRY_DEFAULTS.MAX_RETRIES).toBe(7);
     expect(handler.calculateBackoffDelayMs(1)).toBe(5_000);
     expect(handler.calculateBackoffDelayMs(2)).toBe(10_000);
     expect(handler.calculateBackoffDelayMs(3)).toBe(20_000);
-    expect(handler.calculateBackoffDelayMs(20)).toBe(
+    expect(handler.calculateBackoffDelayMs(4)).toBe(40_000);
+    expect(handler.calculateBackoffDelayMs(5)).toBe(80_000);
+    expect(handler.calculateBackoffDelayMs(6)).toBe(160_000);
+    expect(handler.calculateBackoffDelayMs(7)).toBe(
       NOTIFICATION_RETRY_DEFAULTS.MAX_DELAY_MS,
     );
   });
 
-  it('publishes temporary failures to notifications.events.retry with exponential TTL and incremented retry count', async () => {
+  it('publishes temporary failures to notifications.events.retry with sanitized error summary (no raw host/PII)', async () => {
     const warnSpy = jest
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const { handler, publish, publishToDeadLetterQueue } = createHarness();
 
+    const sensitiveDbError = Object.assign(
+      new Error(
+        'Can not reach database server at db.internal.local:5432 while saving Lina Khoury',
+      ),
+      { code: 'ETIMEDOUT' },
+    );
+
     const outcome = await handler.handleFailure(
       sampleEvent,
       baseContext,
-      new Error('Transient DB timeout'),
+      sensitiveDbError,
     );
 
     expect(outcome).toBe('retry');
@@ -108,16 +119,19 @@ describe('NotificationEventFailureHandler', () => {
         headers: {
           [NOTIFICATION_RETRY_HEADERS.RETRY_COUNT]: 1,
           [NOTIFICATION_RETRY_HEADERS.LAST_ERROR]:
-            'Error: Transient DB timeout',
+            'category=timeout, code=ETIMEDOUT',
           [NOTIFICATION_RETRY_HEADERS.FAILED_AT]: expect.any(String) as string,
           [NOTIFICATION_RETRY_HEADERS.ORIGINAL_ROUTING_KEY]:
             NOTIFICATION_EVENT_TYPES.STUDENT_CREATED,
         },
       },
     );
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('scheduling retry'),
-    );
+
+    const loggedLine = warnSpy.mock.calls[0]?.[0] as string;
+    expect(loggedLine).toContain('scheduling retry');
+    expect(loggedLine).toContain('category=timeout, code=ETIMEDOUT');
+    expect(loggedLine).not.toContain('db.internal.local');
+    expect(loggedLine).not.toContain('Lina Khoury');
   });
 
   it('increments exponential backoff on subsequent retries and preserves original routing key', async () => {
@@ -183,9 +197,8 @@ describe('NotificationEventFailureHandler', () => {
       {
         correlationId: 'evt-100',
         headers: {
-          [NOTIFICATION_RETRY_HEADERS.RETRY_COUNT]: 3,
-          [NOTIFICATION_RETRY_HEADERS.LAST_ERROR]:
-            'Error: Still failing after max retries',
+          [NOTIFICATION_RETRY_HEADERS.RETRY_COUNT]: 7,
+          [NOTIFICATION_RETRY_HEADERS.LAST_ERROR]: 'category=unexpected_error',
           [NOTIFICATION_RETRY_HEADERS.FAILED_AT]: expect.any(String) as string,
           [NOTIFICATION_RETRY_HEADERS.ORIGINAL_ROUTING_KEY]:
             NOTIFICATION_EVENT_TYPES.STUDENT_CREATED,

@@ -9,6 +9,7 @@ import type {
   MessageContext,
   MessagingEvent,
 } from '../../messaging/interfaces/messaging.interfaces';
+import { formatSafeErrorSummary } from '../../messaging/messaging.diagnostics';
 import { MessagingService } from '../../messaging/messaging.service';
 import {
   ALL_NOTIFICATION_EVENT_TYPES,
@@ -104,12 +105,8 @@ export class NotificationEventConsumer
           processingError,
         );
       } catch (routingError: unknown) {
-        const routingMessage =
-          routingError instanceof Error
-            ? routingError.message
-            : String(routingError);
         this.logger.error(
-          `Failed to confirm retry/DLQ publication for notification event "${event.eventType}" (eventId=${event.eventId}); leaving original message unacknowledged: ${routingMessage}`,
+          `Failed to confirm retry/DLQ publication for notification event "${event.eventType}" (eventId=${event.eventId}); leaving original message unacknowledged (${formatSafeErrorSummary(routingError)})`,
         );
         throw routingError;
       }

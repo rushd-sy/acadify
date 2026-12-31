@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type {
   MessageContext,
   MessagingEvent,
 } from '../../messaging/interfaces/messaging.interfaces';
+import { formatSafeErrorSummary } from '../../messaging/messaging.diagnostics';
 import { MessagingService } from '../../messaging/messaging.service';
 import { InvalidNotificationDataError } from '../domain/notification.errors';
 import {
@@ -12,6 +13,15 @@ import {
 } from '../events/notification-event.constants';
 
 const MAX_HEADER_ERROR_BYTES = 200;
+
+export const NOTIFICATION_RETRY_POLICY_TOKEN = 'NOTIFICATION_RETRY_POLICY';
+
+export interface NotificationRetryPolicyOptions {
+  maxRetries?: number;
+  initialDelayMs?: number;
+  backoffMultiplier?: number;
+  maxDelayMs?: number;
+}
 
 export class InvalidNotificationEventError extends Error {
   constructor(eventType: string, eventId: string) {
@@ -27,14 +37,27 @@ export type FailureHandlingOutcome = 'retry' | 'dlq';
 @Injectable()
 export class NotificationEventFailureHandler {
   private readonly logger = new Logger(NotificationEventFailureHandler.name);
-  private readonly maxRetries = NOTIFICATION_RETRY_DEFAULTS.MAX_RETRIES;
-  private readonly initialDelayMs =
-    NOTIFICATION_RETRY_DEFAULTS.INITIAL_DELAY_MS;
-  private readonly backoffMultiplier =
-    NOTIFICATION_RETRY_DEFAULTS.BACKOFF_MULTIPLIER;
-  private readonly maxDelayMs = NOTIFICATION_RETRY_DEFAULTS.MAX_DELAY_MS;
+  private readonly maxRetries: number;
+  private readonly initialDelayMs: number;
+  private readonly backoffMultiplier: number;
+  private readonly maxDelayMs: number;
 
-  constructor(private readonly messagingService: MessagingService) {}
+  constructor(
+    private readonly messagingService: MessagingService,
+    @Optional()
+    @Inject(NOTIFICATION_RETRY_POLICY_TOKEN)
+    policy?: NotificationRetryPolicyOptions,
+  ) {
+    this.maxRetries =
+      policy?.maxRetries ?? NOTIFICATION_RETRY_DEFAULTS.MAX_RETRIES;
+    this.initialDelayMs =
+      policy?.initialDelayMs ?? NOTIFICATION_RETRY_DEFAULTS.INITIAL_DELAY_MS;
+    this.backoffMultiplier =
+      policy?.backoffMultiplier ??
+      NOTIFICATION_RETRY_DEFAULTS.BACKOFF_MULTIPLIER;
+    this.maxDelayMs =
+      policy?.maxDelayMs ?? NOTIFICATION_RETRY_DEFAULTS.MAX_DELAY_MS;
+  }
 
   async ensureRetryTopology(): Promise<void> {
     await this.messagingService.ensureQueueBinding({
@@ -86,7 +109,7 @@ export class NotificationEventFailureHandler {
     error: unknown,
   ): Promise<FailureHandlingOutcome> {
     const currentRetryCount = this.getRetryCount(context);
-    const errorSummary = this.formatErrorSummary(error);
+    const errorSummary = this.formatSanitizedErrorHeader(error);
     const originalRoutingKey = this.resolveOriginalRoutingKey(context);
     const failedAt = new Date().toISOString();
     const correlationId = context.correlationId ?? event.eventId;
@@ -99,7 +122,7 @@ export class NotificationEventFailureHandler {
       const delayMs = this.calculateBackoffDelayMs(nextRetryCount);
 
       this.logger.warn(
-        `Notification event processing failed; scheduling retry (eventType=${event.eventType}, eventId=${event.eventId}, routingKey=${originalRoutingKey}, retryCount=${nextRetryCount}/${this.maxRetries}, delayMs=${delayMs}, error=${errorSummary})`,
+        `Notification event processing failed; scheduling retry (eventType=${event.eventType}, eventId=${event.eventId}, routingKey=${originalRoutingKey}, retryCount=${nextRetryCount}/${this.maxRetries}, delayMs=${delayMs}, ${errorSummary})`,
       );
 
       await this.messagingService.publish(
@@ -124,7 +147,7 @@ export class NotificationEventFailureHandler {
 
     const reason = nonRetryable ? 'non_retryable' : 'retries_exhausted';
     this.logger.error(
-      `Notification event processing failed; routing to DLQ "${NOTIFICATION_QUEUES.EVENTS_DLQ}" (eventType=${event.eventType}, eventId=${event.eventId}, routingKey=${originalRoutingKey}, retryCount=${currentRetryCount}/${this.maxRetries}, reason=${reason}, error=${errorSummary})`,
+      `Notification event processing failed; routing to DLQ "${NOTIFICATION_QUEUES.EVENTS_DLQ}" (eventType=${event.eventType}, eventId=${event.eventId}, routingKey=${originalRoutingKey}, retryCount=${currentRetryCount}/${this.maxRetries}, reason=${reason}, ${errorSummary})`,
     );
 
     await this.messagingService.publishToDeadLetterQueue(
@@ -153,17 +176,13 @@ export class NotificationEventFailureHandler {
     return context.routingKey;
   }
 
-  private formatErrorSummary(error: unknown): string {
-    const raw =
-      error instanceof Error
-        ? `${error.name}: ${error.message}`
-        : String(error);
-    const normalized = raw.replace(/\s+/g, ' ').trim() || 'Unknown error';
-    if (Buffer.byteLength(normalized, 'utf8') <= MAX_HEADER_ERROR_BYTES) {
-      return normalized;
+  private formatSanitizedErrorHeader(error: unknown): string {
+    const safeSummary = formatSafeErrorSummary(error);
+    if (Buffer.byteLength(safeSummary, 'utf8') <= MAX_HEADER_ERROR_BYTES) {
+      return safeSummary;
     }
 
-    let truncated = normalized;
+    let truncated = safeSummary;
     while (
       Buffer.byteLength(`${truncated}...`, 'utf8') > MAX_HEADER_ERROR_BYTES &&
       truncated.length > 0
