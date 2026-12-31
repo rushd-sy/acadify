@@ -9,6 +9,7 @@ import {
   TelegramDeliveryJobPublisher,
 } from './consumer';
 import { NotificationRepository } from './data/notification.repository';
+import { SectionRecipientQueryService } from './data/section-recipient-query.service';
 import { TelegramConnectionRepository } from './data/telegram-connection.repository';
 import { NotificationEventPublisher } from './events';
 import { NotificationMapper } from './mappers/notification.mapper';
@@ -27,6 +28,7 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
   providers: [
     NotificationService,
     NotificationRepository,
+    SectionRecipientQueryService,
     NotificationMapper,
     NotificationEventPublisher,
     NotificationRecipientResolver,
@@ -42,6 +44,7 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
     NotificationService,
     NotificationEventPublisher,
     NotificationEventProcessor,
+    SectionRecipientQueryService,
   ],
 })
 export class NotificationModule {}

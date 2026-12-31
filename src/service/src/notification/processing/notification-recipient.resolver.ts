@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SectionRecipientQueryService } from '../data/section-recipient-query.service';
 import { NOTIFICATION_EVENT_TYPES } from '../events/notification-event.constants';
 import type { NotificationDomainEvent } from '../events/notification-event.types';
 
 @Injectable()
 export class NotificationRecipientResolver {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sectionRecipientQuery: SectionRecipientQueryService,
+  ) {}
 
   async resolveRecipientUserIds(
     event: NotificationDomainEvent,
@@ -15,7 +19,7 @@ export class NotificationRecipientResolver {
         const sectionIds = event.payload.sections.map(
           (section) => section.sectionId,
         );
-        return this.findActiveSectionRecipientUserIds(
+        return this.sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds(
           sectionIds,
           event.payload.curriculumId,
         );
@@ -32,7 +36,7 @@ export class NotificationRecipientResolver {
           select: { sectionId: true },
         });
         const sectionIds = examSections.map((section) => section.sectionId);
-        return this.findActiveSectionRecipientUserIds(
+        return this.sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds(
           sectionIds,
           event.payload.curriculumId,
         );
@@ -50,50 +54,6 @@ export class NotificationRecipientResolver {
       case NOTIFICATION_EVENT_TYPES.STUDENT_CREATED:
         return this.findActiveStudentUserIds([event.payload.studentId]);
     }
-  }
-
-  private async findActiveSectionRecipientUserIds(
-    sectionIds: number[],
-    curriculumId?: number | null,
-  ): Promise<number[]> {
-    const uniqueSectionIds = Array.from(new Set(sectionIds));
-    if (uniqueSectionIds.length === 0) {
-      return [];
-    }
-
-    const [studentRecords, teacherRecords] = await Promise.all([
-      this.prisma.studentSection.findMany({
-        where: {
-          sectionId: { in: uniqueSectionIds },
-          archivedAt: null,
-          section: { archivedAt: null },
-          student: {
-            archivedAt: null,
-            user: { archivedAt: null },
-          },
-        },
-        select: { studentId: true },
-      }),
-      this.prisma.sectionCurriculumTeacher.findMany({
-        where: {
-          sectionId: { in: uniqueSectionIds },
-          ...(curriculumId != null ? { curriculumId } : {}),
-          archivedAt: null,
-          section: { archivedAt: null },
-          teacher: {
-            archivedAt: null,
-            user: { archivedAt: null },
-          },
-          curriculum: { archivedAt: null },
-        },
-        select: { userId: true },
-      }),
-    ]);
-
-    return this.sortUnique([
-      ...studentRecords.map((record) => record.studentId),
-      ...teacherRecords.map((record) => record.userId),
-    ]);
   }
 
   private async findActiveUserIds(userIds: number[]): Promise<number[]> {
