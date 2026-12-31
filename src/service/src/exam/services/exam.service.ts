@@ -17,6 +17,7 @@ import { ExamSectionMapper } from '../mappers/exam-section.mapper';
 import { SectionRepository } from '../../section/data/section.repository';
 import { ExamSectionNotFoundError } from '../domain/exam.errors';
 import type { ExamDomain } from '../domain/exam.domain';
+import { SectionRecipientQueryService } from '../../notification/data/section-recipient-query.service';
 import {
   NOTIFICATION_EVENT_TYPES,
   NotificationEventPublisher,
@@ -29,6 +30,7 @@ export class ExamService {
     private readonly mapper: ExamMapper,
     private readonly examSectionMapper: ExamSectionMapper,
     private readonly sectionRepository: SectionRepository,
+    private readonly sectionRecipientQuery: SectionRecipientQueryService,
     private readonly notificationEventPublisher: NotificationEventPublisher,
   ) {}
 
@@ -53,7 +55,7 @@ export class ExamService {
 
     const sectionIds = exam.examSections.map((section) => section.sectionId);
     const recipientUserIds =
-      await this.sectionRepository.findActiveRecipientUserIdsBySectionIds(
+      await this.sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds(
         sectionIds,
         exam.curriculumId,
       );
@@ -280,7 +282,7 @@ export class ExamService {
     }
 
     const recipientUserIds =
-      await this.sectionRepository.findActiveRecipientUserIdsBySectionIds(
+      await this.sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds(
         [sectionId],
         exam.curriculumId,
       );

@@ -1,11 +1,10 @@
 import type { PrismaService } from '../../prisma/prisma.service';
-import type { SectionPersistenceMapper } from '../mappers/section.persistence.mapper';
-import { SectionRepository } from './section.repository';
+import { SectionRecipientQueryService } from './section-recipient-query.service';
 
-describe('SectionRepository.findActiveRecipientUserIdsBySectionIds', () => {
+describe('SectionRecipientQueryService.findActiveRecipientUserIdsBySectionIds', () => {
   let studentSectionFindMany: jest.Mock;
   let sectionCurriculumTeacherFindMany: jest.Mock;
-  let repository: SectionRepository;
+  let service: SectionRecipientQueryService;
 
   beforeEach(() => {
     studentSectionFindMany = jest.fn();
@@ -20,11 +19,11 @@ describe('SectionRepository.findActiveRecipientUserIdsBySectionIds', () => {
       },
     } as unknown as PrismaService;
 
-    repository = new SectionRepository(prisma, {} as SectionPersistenceMapper);
+    service = new SectionRecipientQueryService(prisma);
   });
 
   it('returns an empty array without querying Prisma when sectionIds is empty', async () => {
-    const result = await repository.findActiveRecipientUserIdsBySectionIds([]);
+    const result = await service.findActiveRecipientUserIdsBySectionIds([]);
 
     expect(result).toEqual([]);
     expect(studentSectionFindMany).not.toHaveBeenCalled();
@@ -42,7 +41,7 @@ describe('SectionRepository.findActiveRecipientUserIdsBySectionIds', () => {
       { userId: 10 },
     ]);
 
-    const result = await repository.findActiveRecipientUserIdsBySectionIds(
+    const result = await service.findActiveRecipientUserIdsBySectionIds(
       [5, 2, 5],
       null,
     );
@@ -79,10 +78,7 @@ describe('SectionRepository.findActiveRecipientUserIdsBySectionIds', () => {
     studentSectionFindMany.mockResolvedValue([{ studentId: 15 }]);
     sectionCurriculumTeacherFindMany.mockResolvedValue([{ userId: 42 }]);
 
-    const result = await repository.findActiveRecipientUserIdsBySectionIds(
-      [8],
-      7,
-    );
+    const result = await service.findActiveRecipientUserIdsBySectionIds([8], 7);
 
     expect(result).toEqual([15, 42]);
     expect(sectionCurriculumTeacherFindMany).toHaveBeenCalledWith({

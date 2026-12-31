@@ -1497,4 +1497,186 @@ describe('RabbitMqConnectionManager', () => {
       releaseStuck.resolve();
     });
   });
+
+  describe('Queue binding topology (registerQueueBinding / ensureQueueBinding)', () => {
+    it('declares queue, quorum DLQ, and bindings on a dedicated channel matching consumer topology arguments (including classic + deadLetter)', async () => {
+      const { service, fakeAmqpManager } = setupManager();
+      await fakeAmqpManager.simulateConnect();
+
+      const publisherWrapper = fakeAmqpManager.wrappers[0];
+      const publisherChannel = publisherWrapper.rawChannel!;
+
+      await service.ensureQueueBinding({
+        queue: 'notifications.telegram',
+        routingKeys: ['notifications.telegram'],
+      });
+      await service.ensureQueueBinding({
+        queue: 'notifications.classic.dlqtest',
+        routingKeys: ['notifications.classic'],
+        queueType: 'classic',
+        deadLetter: true,
+      });
+      await flushMicrotasks();
+
+      // Shared publisher channel never declared these queues.
+      expect(publisherChannel.assertQueue).not.toHaveBeenCalled();
+
+      const telegramWrapper = fakeAmqpManager.wrappers.find(
+        (w) => w.options.name === 'acadify-topology:notifications.telegram',
+      );
+      const classicWrapper = fakeAmqpManager.wrappers.find(
+        (w) =>
+          w.options.name === 'acadify-topology:notifications.classic.dlqtest',
+      );
+
+      expect(telegramWrapper?.rawChannel).toBeTruthy();
+      expect(telegramWrapper!.rawChannel!.assertQueue).toHaveBeenCalledWith(
+        'notifications.telegram.dlq',
+        {
+          durable: true,
+          arguments: { 'x-queue-type': 'quorum' },
+        },
+      );
+      expect(telegramWrapper!.rawChannel!.assertQueue).toHaveBeenCalledWith(
+        'notifications.telegram',
+        {
+          durable: true,
+          arguments: {
+            'x-queue-type': 'quorum',
+            'x-dead-letter-exchange': 'acadify.events.dlx',
+            'x-dead-letter-routing-key': 'notifications.telegram.dlq',
+            'x-dead-letter-strategy': 'at-least-once',
+            'x-overflow': 'reject-publish',
+            'x-delivery-limit': 3,
+          },
+        },
+      );
+      expect(telegramWrapper!.rawChannel!.bindQueue).toHaveBeenCalledWith(
+        'notifications.telegram',
+        'acadify.events',
+        'notifications.telegram',
+      );
+
+      // Classic queue with deadLetter=true must ALSO assert quorum DLQ to match provisionConsumerTopology.
+      expect(classicWrapper?.rawChannel).toBeTruthy();
+      expect(classicWrapper!.rawChannel!.assertQueue).toHaveBeenCalledWith(
+        'notifications.classic.dlqtest.dlq',
+        {
+          durable: true,
+          arguments: { 'x-queue-type': 'quorum' },
+        },
+      );
+      expect(classicWrapper!.rawChannel!.assertQueue).toHaveBeenCalledWith(
+        'notifications.classic.dlqtest',
+        {
+          durable: true,
+          arguments: {
+            'x-dead-letter-exchange': 'acadify.events.dlx',
+            'x-dead-letter-routing-key': 'notifications.classic.dlqtest.dlq',
+          },
+        },
+      );
+    });
+
+    it('re-declares queue bindings automatically after a disconnect and reconnect', async () => {
+      const { service, fakeAmqpManager } = setupManager();
+
+      // Register before initial connect (mirrors background startup)
+      await service.ensureQueueBinding({
+        queue: 'notifications.telegram',
+        routingKeys: ['notifications.telegram'],
+      });
+
+      const topologyWrapper = fakeAmqpManager.wrappers.find(
+        (w) => w.options.name === 'acadify-topology:notifications.telegram',
+      );
+      expect(topologyWrapper).toBeDefined();
+
+      // Initial connect triggers declaration
+      await fakeAmqpManager.simulateConnect();
+      const firstChannel = topologyWrapper!.rawChannel!;
+      expect(firstChannel.assertQueue).toHaveBeenCalledWith(
+        'notifications.telegram',
+        expect.anything(),
+      );
+      expect(firstChannel.bindQueue).toHaveBeenCalledWith(
+        'notifications.telegram',
+        'acadify.events',
+        'notifications.telegram',
+      );
+
+      // Simulate disconnect + reconnect -> opens a fresh channel and re-declares queue & binding
+      firstChannel.simulateUnexpectedRawClose();
+      fakeAmqpManager.emit('disconnect', {
+        err: new Error('Connection reset'),
+      });
+      await fakeAmqpManager.simulateConnect();
+
+      const secondChannel = topologyWrapper!.rawChannel!;
+      expect(secondChannel).not.toBe(firstChannel);
+      expect(secondChannel.assertQueue).toHaveBeenCalledWith(
+        'notifications.telegram',
+        expect.anything(),
+      );
+      expect(secondChannel.bindQueue).toHaveBeenCalledWith(
+        'notifications.telegram',
+        'acadify.events',
+        'notifications.telegram',
+      );
+    });
+
+    it('isolates queue declaration failures (e.g. 406 PRECONDITION_FAILED) so the shared publisher stays active', async () => {
+      const { service, fakeAmqpManager } = setupManager();
+      await fakeAmqpManager.simulateConnect();
+
+      await service.ensureQueueBinding({
+        queue: 'notifications.telegram',
+        routingKeys: ['notifications.telegram'],
+      });
+
+      const topologyWrapper = fakeAmqpManager.wrappers.find(
+        (w) => w.options.name === 'acadify-topology:notifications.telegram',
+      )!;
+      // Simulate a 406 PRECONDITION_FAILED error on this queue's dedicated topology channel
+      const failingChannel = new FakeRawChannel();
+      failingChannel.assertQueue.mockRejectedValue(
+        Object.assign(
+          new Error('PRECONDITION_FAILED - inequivalent arg x-delivery-limit'),
+          { code: 406 },
+        ),
+      );
+      await expect(topologyWrapper.setups[0](failingChannel)).rejects.toThrow(
+        'PRECONDITION_FAILED',
+      );
+
+      // Shared publisher channel remains connected and unaffected -> publishing other events succeeds!
+      expect(service.isConnected()).toBe(true);
+      await expect(
+        service.publish('student.created', createTestEvent('evt-still-works')),
+      ).resolves.toBeUndefined();
+
+      const publisherChannel = fakeAmqpManager.wrappers[0].rawChannel!;
+      expect(publisherChannel.published).toHaveLength(1);
+      expect(publisherChannel.published[0].routingKey).toBe('student.created');
+    });
+
+    it('closes dedicated queue binding wrappers on shutdown', async () => {
+      const { manager, service, fakeAmqpManager } = setupManager();
+      await fakeAmqpManager.simulateConnect();
+
+      await service.ensureQueueBinding({
+        queue: 'notifications.telegram',
+        routingKeys: ['notifications.telegram'],
+      });
+      await flushMicrotasks();
+
+      const topologyWrapper = fakeAmqpManager.wrappers.find(
+        (w) => w.options.name === 'acadify-topology:notifications.telegram',
+      )!;
+      expect(topologyWrapper.closed).toBe(false);
+
+      await manager.onModuleDestroy();
+      expect(topologyWrapper.closed).toBe(true);
+    });
+  });
 });
