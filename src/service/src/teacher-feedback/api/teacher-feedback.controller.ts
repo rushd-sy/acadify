@@ -34,6 +34,11 @@ export class TeacherFeedbackController {
     return this.teacherFeedbackService.findAll();
   }
 
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<TeacherFeedbackDto> {
+    return this.teacherFeedbackService.findOne(id);
+  }
+
   @Post()
   create(
     @Body() dto: CreateTeacherFeedbackDto,

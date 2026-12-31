@@ -13,6 +13,11 @@ class TeacherFeedbackService {
     return response.data;
   }
 
+  async getFeedbackById(id: number): Promise<TeacherFeedbackDto> {
+    const response = await api.get<TeacherFeedbackDto>(`${this.baseUrl}/${id}`);
+    return response.data;
+  }
+
   async createFeedback(
     payload: CreateTeacherFeedbackDto,
   ): Promise<TeacherFeedbackDto> {
