@@ -28,7 +28,7 @@ describe('NotificationTemplateBuilder', () => {
     return { prismaMocks, builder };
   }
 
-  it('builds EXAM_SCHEDULED template for exam.section.assigned', async () => {
+  it('builds EXAM_SCHEDULED template for exam.section.assigned without listing other sections', async () => {
     const { builder } = createHarness();
     const event: NotificationDomainEvent<
       typeof NOTIFICATION_EVENT_TYPES.EXAM_SECTION_ASSIGNED
@@ -48,6 +48,12 @@ describe('NotificationTemplateBuilder', () => {
             startAt: '2026-05-10T09:00:00.000Z',
             duration: 90,
           },
+          {
+            sectionId: 11,
+            sectionName: 'Grade 10 - B',
+            startAt: '2026-05-10T09:00:00.000Z',
+            duration: 90,
+          },
         ],
         actorUserId: 1,
       },
@@ -58,7 +64,7 @@ describe('NotificationTemplateBuilder', () => {
     expect(template.type).toBe(NotificationType.EXAM_SCHEDULED);
     expect(template.title).toBe('New exam scheduled');
     expect(template.message).toBe(
-      'Exam "Midterm Math" has been scheduled on 2026-05-10 for Grade 10 - A.',
+      'Exam "Midterm Math" has been scheduled on 2026-05-10.',
     );
   });
 

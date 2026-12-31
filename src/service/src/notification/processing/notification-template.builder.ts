@@ -25,16 +25,11 @@ export class NotificationTemplateBuilder {
         const { examId, examTitle, examDate, curriculumId, sections } =
           event.payload;
         const formattedDate = this.formatDate(examDate);
-        const sectionNames = sections
-          .map((section) => section.sectionName?.trim())
-          .filter((name): name is string => Boolean(name));
-        const sectionsSuffix =
-          sectionNames.length > 0 ? ` for ${sectionNames.join(', ')}` : '';
 
         return {
           type: NotificationType.EXAM_SCHEDULED,
           title: 'New exam scheduled',
-          message: `Exam "${examTitle}" has been scheduled on ${formattedDate}${sectionsSuffix}.`,
+          message: `Exam "${examTitle}" has been scheduled on ${formattedDate}.`,
           metadata: {
             examId,
             examTitle,

@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../prisma/prisma.service';
+import type { SectionRecipientQueryService } from '../data/section-recipient-query.service';
 import { NOTIFICATION_EVENT_TYPES } from '../events/notification-event.constants';
 import type { NotificationDomainEvent } from '../events/notification-event.types';
 import { NotificationRecipientResolver } from './notification-recipient.resolver';
@@ -9,12 +10,6 @@ describe('NotificationRecipientResolver', () => {
   function createHarness() {
     const prismaMocks = {
       examSection: {
-        findMany: jest.fn(),
-      },
-      studentSection: {
-        findMany: jest.fn(),
-      },
-      sectionCurriculumTeacher: {
         findMany: jest.fn(),
       },
       user: {
@@ -28,23 +23,25 @@ describe('NotificationRecipientResolver', () => {
       },
     };
 
+    const findActiveRecipientUserIdsBySectionIds = jest.fn<
+      Promise<number[]>,
+      [number[], number | null | undefined]
+    >();
+
     const resolver = new NotificationRecipientResolver(
       prismaMocks as unknown as PrismaService,
+      {
+        findActiveRecipientUserIdsBySectionIds,
+      } as unknown as SectionRecipientQueryService,
     );
 
-    return { prismaMocks, resolver };
+    return { prismaMocks, findActiveRecipientUserIdsBySectionIds, resolver };
   }
 
-  it('resolves active students and curriculum-matched teachers for exam.section.assigned', async () => {
-    const { prismaMocks, resolver } = createHarness();
-    prismaMocks.studentSection.findMany.mockResolvedValue([
-      { studentId: 30 },
-      { studentId: 10 },
-    ]);
-    prismaMocks.sectionCurriculumTeacher.findMany.mockResolvedValue([
-      { userId: 20 },
-      { userId: 10 },
-    ]);
+  it('delegates section recipient resolution to SectionRecipientQueryService for exam.section.assigned', async () => {
+    const { findActiveRecipientUserIdsBySectionIds, resolver } =
+      createHarness();
+    findActiveRecipientUserIdsBySectionIds.mockResolvedValue([10, 20, 30]);
 
     const event: NotificationDomainEvent<
       typeof NOTIFICATION_EVENT_TYPES.EXAM_SECTION_ASSIGNED
@@ -65,8 +62,8 @@ describe('NotificationRecipientResolver', () => {
             duration: 60,
           },
           {
-            sectionId: 2,
-            sectionName: 'A',
+            sectionId: 3,
+            sectionName: 'B',
             startAt: occurredAt,
             duration: 60,
           },
@@ -78,32 +75,20 @@ describe('NotificationRecipientResolver', () => {
     const recipients = await resolver.resolveRecipientUserIds(event);
 
     expect(recipients).toEqual([10, 20, 30]);
-    expect(prismaMocks.sectionCurriculumTeacher.findMany).toHaveBeenCalledWith({
-      where: {
-        sectionId: { in: [2] },
-        curriculumId: 7,
-        archivedAt: null,
-        section: { archivedAt: null },
-        teacher: {
-          archivedAt: null,
-          user: { archivedAt: null },
-        },
-        curriculum: { archivedAt: null },
-      },
-      select: { userId: true },
-    });
+    expect(findActiveRecipientUserIdsBySectionIds).toHaveBeenCalledWith(
+      [2, 3],
+      7,
+    );
   });
 
-  it('resolves active assigned sections then recipients for exam.updated', async () => {
-    const { prismaMocks, resolver } = createHarness();
+  it('resolves active assigned sections then delegates to SectionRecipientQueryService for exam.updated', async () => {
+    const { prismaMocks, findActiveRecipientUserIdsBySectionIds, resolver } =
+      createHarness();
     prismaMocks.examSection.findMany.mockResolvedValue([
       { sectionId: 3 },
       { sectionId: 4 },
     ]);
-    prismaMocks.studentSection.findMany.mockResolvedValue([{ studentId: 12 }]);
-    prismaMocks.sectionCurriculumTeacher.findMany.mockResolvedValue([
-      { userId: 25 },
-    ]);
+    findActiveRecipientUserIdsBySectionIds.mockResolvedValue([12, 25]);
 
     const event: NotificationDomainEvent<
       typeof NOTIFICATION_EVENT_TYPES.EXAM_UPDATED
@@ -135,19 +120,10 @@ describe('NotificationRecipientResolver', () => {
       },
       select: { sectionId: true },
     });
-    expect(prismaMocks.sectionCurriculumTeacher.findMany).toHaveBeenCalledWith({
-      where: {
-        sectionId: { in: [3, 4] },
-        archivedAt: null,
-        section: { archivedAt: null },
-        teacher: {
-          archivedAt: null,
-          user: { archivedAt: null },
-        },
-        curriculum: { archivedAt: null },
-      },
-      select: { userId: true },
-    });
+    expect(findActiveRecipientUserIdsBySectionIds).toHaveBeenCalledWith(
+      [3, 4],
+      null,
+    );
   });
 
   it('filters preserved recipientUserIds against active users for exam.deleted and exam.section.removed', async () => {
