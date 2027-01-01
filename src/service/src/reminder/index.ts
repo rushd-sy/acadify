@@ -1,4 +1,5 @@
 export * from './reminder.module';
+export * from './reminder.config';
 export * from './domain/reminder.constants';
 export * from './domain/reminder.domain';
 export * from './domain/reminder.errors';
@@ -7,3 +8,4 @@ export * from './mappers/reminder.mapper';
 export * from './data/reminder.repository';
 export * from './services/reminder-handler.registry';
 export * from './services/reminder-dispatcher.service';
+export * from './services/reminder-scheduler.service';
