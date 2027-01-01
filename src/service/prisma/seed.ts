@@ -17,22 +17,24 @@ const seed = async () => {
   for (let i = 0; i < 10; i++) {
     const plainPassword = faker.internet.password();
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
-    const email = faker.internet.email();
+    const firstName = faker.person.firstName();
+    const lastName = faker.person.lastName();
+    const email = faker.internet.email({ firstName, lastName });
     const phoneNumber = faker.phone.number();
 
     await prisma.user.upsert({
       where: { id: i + 1 },
       update: {
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName(),
+        firstName,
+        lastName,
         phoneNumber: phoneNumber,
         email: email,
         hashedPassword: hashedPassword,
       },
       create: {
         id: i + 1,
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName(),
+        firstName,
+        lastName,
         phoneNumber: phoneNumber,
         email: email,
         hashedPassword: hashedPassword,
@@ -51,7 +53,9 @@ const seed = async () => {
   for (let i = 0; i < 10; i++) {
     const plainPassword = faker.internet.password();
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
-    const email = faker.internet.email();
+    const firstName = faker.person.firstName();
+    const lastName = faker.person.lastName();
+    const email = faker.internet.email({ firstName, lastName });
     const phoneNumber = faker.phone.number();
 
     const userId = i + 11;
@@ -59,16 +63,16 @@ const seed = async () => {
     await prisma.user.upsert({
       where: { id: userId },
       update: {
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName(),
+        firstName,
+        lastName,
         phoneNumber: phoneNumber,
         email: email,
         hashedPassword: hashedPassword,
       },
       create: {
         id: userId,
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName(),
+        firstName,
+        lastName,
         phoneNumber: phoneNumber,
         email: email,
         hashedPassword: hashedPassword,
@@ -105,7 +109,9 @@ const seed = async () => {
   for (let i = 0; i < 10; i++) {
     const plainPassword = faker.internet.password();
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
-    const email = faker.internet.email();
+    const firstName = faker.person.firstName();
+    const lastName = faker.person.lastName();
+    const email = faker.internet.email({ firstName, lastName });
     const phoneNumber = faker.phone.number();
 
     const userId = i + 21;
@@ -114,16 +120,16 @@ const seed = async () => {
     await prisma.user.upsert({
       where: { id: userId },
       update: {
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName(),
+        firstName,
+        lastName,
         phoneNumber: phoneNumber,
         email: email,
         hashedPassword: hashedPassword,
       },
       create: {
         id: userId,
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName(),
+        firstName,
+        lastName,
         phoneNumber: phoneNumber,
         email: email,
         hashedPassword: hashedPassword,

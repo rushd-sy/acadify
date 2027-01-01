@@ -115,13 +115,6 @@ export class TeacherFeedbackService {
   }
 
   async delete(id: number, currentUserId: number): Promise<void> {
-    const isTeacherActive =
-      await this.repository.isTeacherActive(currentUserId);
-
-    if (!isTeacherActive) {
-      throw new ForbiddenException('Only active teachers can delete feedback.');
-    }
-
     const feedback = await this.repository.findActiveById(id);
 
     if (!feedback) {
