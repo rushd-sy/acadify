@@ -17,16 +17,18 @@ export default function LeftNavbar() {
   };
 
   return (
-    <nav className="flex h-full flex-col bg-[#55504A] text-[#F7F3EC]">
+    <nav className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       {/* Brand */}
-      <div className="flex h-16 items-center gap-3 border-b border-[#DCD2C0]/30 px-4">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-[#B5603A] text-white">
+      <div className="flex h-16 items-center gap-3 border-b border-sidebar-border/30 px-4">
+        <div className="flex size-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
           <GraduationCap className="size-5" />
         </div>
 
         <div className="flex flex-col">
-          <span className="text-sm font-semibold text-[#F7F3EC]">Acadify</span>
-          <span className="text-xs text-[#F7F3EC]/70">
+          <span className="text-sm font-semibold text-sidebar-foreground">
+            Acadify
+          </span>
+          <span className="text-xs text-sidebar-foreground/70">
             {t('brand.tagline')}
           </span>
         </div>
@@ -35,7 +37,7 @@ export default function LeftNavbar() {
       {/* Navigation */}
       <div className="flex-1 space-y-6 p-3">
         <div>
-          <p className="mb-3 px-3 text-xs font-medium text-[#DCD2C0]">
+          <p className="mb-3 px-3 text-xs font-medium text-sidebar-muted-foreground">
             {t('navigation.platform')}
           </p>
 
@@ -52,8 +54,8 @@ export default function LeftNavbar() {
                     variant="secondary"
                     className={`w-full justify-start gap-3 border-0 transition-colors ${
                       isActive
-                        ? 'bg-[#3A3631] font-semibold text-[#F7F3EC] hover:bg-[#3A3631] hover:text-[#F7F3EC]'
-                        : 'bg-transparent text-[#F7F3EC]/80 hover:bg-[#3A3631] hover:text-[#F7F3EC]'
+                        ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                        : 'bg-transparent text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
                     }`}
                   >
                     <Icon className="size-4 shrink-0" />
@@ -67,10 +69,10 @@ export default function LeftNavbar() {
       </div>
 
       {/* Logout */}
-      <div className="border-t border-[#DCD2C0]/30 p-3">
+      <div className="border-t border-sidebar-border/30 p-3">
         <Button
           variant="secondary"
-          className="w-full justify-start gap-3 border-0 bg-transparent text-[#F7F3EC] hover:bg-[#3A3631] hover:text-[#F7F3EC]"
+          className="w-full justify-start gap-3 border-0 bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           onClick={handleLogout}
         >
           <LogOut className="size-4 shrink-0" />
