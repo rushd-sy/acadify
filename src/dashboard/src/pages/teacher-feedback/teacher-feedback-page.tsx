@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, Pencil, Trash2, X } from 'lucide-react';
 
 import EditFeedbackModal from '@/components/teacher-feedback/edit-feedback-modal';
 import { Avatar } from '@/components/ui/avatar';
@@ -233,6 +233,12 @@ export default function TeacherFeedbackPage() {
                     items={[
                       {
                         label: t('common.actions.edit'),
+                        icon: (
+                          <Pencil
+                            className="size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ),
                         onSelect: () => {
                           setSuccessMessage(null);
                           setFeedbackToEdit(entry);
@@ -240,6 +246,12 @@ export default function TeacherFeedbackPage() {
                       },
                       {
                         label: t('common.actions.delete'),
+                        icon: (
+                          <Trash2
+                            className="size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ),
                         variant: 'destructive',
                         onSelect: () => {
                           setSuccessMessage(null);

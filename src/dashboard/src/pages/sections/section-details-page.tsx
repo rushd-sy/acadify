@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Pencil } from 'lucide-react';
+import { Eye, Pencil } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -476,6 +476,9 @@ export default function SectionDetailsPage() {
                 items={[
                   {
                     label: t('common.actions.viewProfile'),
+                    icon: (
+                      <Eye className="size-4 shrink-0" aria-hidden="true" />
+                    ),
                     onSelect: () => navigate(`/teachers/${teacher.teacherId}`),
                   },
                   {
@@ -533,6 +536,9 @@ export default function SectionDetailsPage() {
                 items={[
                   {
                     label: t('common.actions.view'),
+                    icon: (
+                      <Eye className="size-4 shrink-0" aria-hidden="true" />
+                    ),
                     onSelect: () => navigate(`/students/${student.studentId}`),
                   },
                   {

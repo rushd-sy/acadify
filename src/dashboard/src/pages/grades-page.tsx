@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
@@ -114,6 +115,9 @@ export default function GradePage() {
               items={[
                 {
                   label: t('common.actions.edit'),
+                  icon: (
+                    <Pencil className="size-4 shrink-0" aria-hidden="true" />
+                  ),
                   onSelect: () => {
                     setGradeToEdit(grade);
                     setIsGradeModalOpen(true);
@@ -121,6 +125,9 @@ export default function GradePage() {
                 },
                 {
                   label: t('common.actions.delete'),
+                  icon: (
+                    <Trash2 className="size-4 shrink-0" aria-hidden="true" />
+                  ),
                   variant: 'destructive',
                   onSelect: () => openDeleteModal(grade),
                 },

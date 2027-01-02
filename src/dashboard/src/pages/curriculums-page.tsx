@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
@@ -128,6 +129,7 @@ export default function CurriculumsPage() {
             items={[
               {
                 label: t('common.actions.edit'),
+                icon: <Pencil className="size-4 shrink-0" aria-hidden="true" />,
                 onSelect: () => {
                   setCurriculumToEdit(curriculum);
                   setIsModalOpen(true);
@@ -135,6 +137,7 @@ export default function CurriculumsPage() {
               },
               {
                 label: t('common.actions.delete'),
+                icon: <Trash2 className="size-4 shrink-0" aria-hidden="true" />,
                 variant: 'destructive',
                 onSelect: () => openDeleteModal(curriculum),
               },

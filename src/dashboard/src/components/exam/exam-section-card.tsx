@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ClipboardList, ExternalLink } from 'lucide-react';
+import { ClipboardList, ExternalLink, Trash2 } from 'lucide-react';
 import type { ExamSectionDto } from 'dtos';
 import { Button } from '@/components/ui/button';
 import { RowActionsMenu } from '@/components/ui/dropdown-menu';
@@ -33,6 +33,7 @@ export function ExamSectionCard({
   const menuItems = [
     {
       label: t('common.actions.delete'),
+      icon: <Trash2 className="size-4 shrink-0" aria-hidden="true" />,
       variant: 'destructive' as const,
       onSelect: () => onDelete(section),
     },

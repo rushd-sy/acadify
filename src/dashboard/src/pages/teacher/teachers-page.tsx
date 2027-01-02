@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Pencil, Trash2 } from 'lucide-react';
 
 import DeleteModal from '@/components/ui/delete-modal';
 import { DataTable } from '@/components/ui/data-table';
@@ -135,6 +136,7 @@ export default function TeachersPage() {
             items={[
               {
                 label: t('common.actions.edit'),
+                icon: <Pencil className="size-4 shrink-0" aria-hidden="true" />,
                 onSelect: async () => {
                   try {
                     const teacherDetails = await teacherService.getTeacherById(
@@ -150,6 +152,7 @@ export default function TeachersPage() {
               },
               {
                 label: t('common.actions.delete'),
+                icon: <Trash2 className="size-4 shrink-0" aria-hidden="true" />,
                 variant: 'destructive',
                 onSelect: () => openDeleteModal(teacher),
               },
