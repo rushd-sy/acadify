@@ -79,7 +79,7 @@ jobs:
       - name: Run messaging e2e tests
         env:
           MESSAGING_TEST_RABBITMQ_URL: amqp://acadify:acadify_test_pw@localhost:5672/%2F
-        run: pnpm --filter service test:e2e -- test/messaging.lifecycle.e2e-spec.ts test/messaging.transport.e2e-spec.ts test/messaging.rabbitmq.e2e-spec.ts
+        run: pnpm --filter service test:e2e -- test/messaging.lifecycle.e2e-spec.ts test/messaging.transport.e2e-spec.ts test/messaging.rabbitmq.e2e-spec.ts test/notification-retry.rabbitmq.e2e-spec.ts
 
       - name: Build service
         run: pnpm --filter service build

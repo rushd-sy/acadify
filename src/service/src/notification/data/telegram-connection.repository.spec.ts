@@ -30,6 +30,7 @@ describe('TelegramConnectionRepository', () => {
       ),
       telegramConnection: {
         findFirst: jest.fn(),
+        findMany: jest.fn(),
         updateMany: jest.fn(),
       },
       telegramLinkToken: {
@@ -310,6 +311,51 @@ describe('TelegramConnectionRepository', () => {
         where: { userId: 7, consumedAt: null, archivedAt: null },
         data: { archivedAt: now, updatedBy: 7 },
       });
+    });
+  });
+
+  describe('findEnabledByUserIds', () => {
+    it('returns an empty array without querying Prisma when userIds is empty', async () => {
+      const { prismaMocks, repository } = createHarness();
+
+      const result = await repository.findEnabledByUserIds([]);
+
+      expect(result).toEqual([]);
+      expect(prismaMocks.telegramConnection.findMany).not.toHaveBeenCalled();
+    });
+
+    it('queries active enabled connections for deduplicated active users', async () => {
+      const { prismaMocks, repository } = createHarness();
+      prismaMocks.telegramConnection.findMany.mockResolvedValue([
+        {
+          id: 1,
+          userId: 7,
+          telegramUserId: 'tg-7',
+          telegramChatId: 'chat-7',
+          telegramUsername: 'ali',
+          telegramFirstName: 'Ali',
+          isEnabled: true,
+          createdBy: 7,
+          createdAt: now,
+          updatedBy: null,
+          updatedAt: null,
+          archivedAt: null,
+        },
+      ]);
+
+      const result = await repository.findEnabledByUserIds([7, 9, 7]);
+
+      expect(prismaMocks.telegramConnection.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: { in: [7, 9] },
+          archivedAt: null,
+          isEnabled: true,
+          user: { archivedAt: null },
+        },
+      });
+      expect(result).toHaveLength(1);
+      expect(result[0].userId).toBe(7);
+      expect(result[0].telegramChatId).toBe('chat-7');
     });
   });
 });

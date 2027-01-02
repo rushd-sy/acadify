@@ -18,6 +18,7 @@ import type {
   MessagingConfig,
   MessagingEvent,
   PublishOptions,
+  QueueBindingOptions,
 } from './interfaces/messaging.interfaces';
 import { assertAmqpShortString, assertIntegerRange } from './messaging.config';
 import {
@@ -43,8 +44,77 @@ export class MessagingService {
     private readonly connectionManager: RabbitMqConnectionManager,
   ) {}
 
+  isConfigured(): boolean {
+    return this.connectionManager.isConfigured();
+  }
+
   isConnected(): boolean {
     return this.connectionManager.isConnected();
+  }
+
+  async ensureQueueBinding(options: QueueBindingOptions): Promise<void> {
+    if (!this.isRecord(options)) {
+      throw new MessagingValidationError(
+        'Queue binding options must be an object',
+      );
+    }
+
+    const queue = assertAmqpShortString(
+      options.queue,
+      'queue',
+      MessagingValidationError,
+    );
+    const routingKeys = this.validateRoutingKeys(options.routingKeys);
+    const durable = this.validateBooleanOption(
+      options.durable,
+      MESSAGING_DEFAULTS.DURABLE_QUEUE,
+      'durable',
+    );
+    const queueType = options.queueType ?? (durable ? 'quorum' : 'classic');
+    if (queueType !== 'quorum' && queueType !== 'classic') {
+      throw new MessagingValidationError(
+        'queueType must be "quorum" or "classic" when provided',
+      );
+    }
+    if (queueType === 'quorum' && !durable) {
+      throw new MessagingValidationError('Quorum queues require durable=true');
+    }
+
+    const deadLetter = this.validateBooleanOption(
+      options.deadLetter,
+      durable && queueType === 'quorum',
+      'deadLetter',
+    );
+    if (deadLetter) {
+      assertAmqpShortString(
+        `${queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`,
+        'dead-letter queue name',
+        MessagingValidationError,
+      );
+    }
+
+    const deliveryLimit =
+      options.deliveryLimit !== undefined
+        ? assertIntegerRange(
+            options.deliveryLimit,
+            'deliveryLimit',
+            MESSAGING_LIMITS.DELIVERY_LIMIT_MIN,
+            MESSAGING_LIMITS.DELIVERY_LIMIT_MAX,
+            MessagingValidationError,
+          )
+        : queueType === 'quorum' && deadLetter
+          ? MESSAGING_DEFAULTS.QUORUM_DELIVERY_LIMIT
+          : undefined;
+
+    await this.connectionManager.registerQueueBinding({
+      queue,
+      routingKeys,
+      durable,
+      queueType,
+      deadLetter,
+      deliveryLimit,
+      arguments: options.arguments,
+    });
   }
 
   beginShutdownDrain(): Promise<void> {
@@ -61,6 +131,24 @@ export class MessagingService {
     }
 
     const normalizedRoutingKey = this.validateRoutingKey(routingKey);
+    const exchange =
+      options.exchange === undefined
+        ? undefined
+        : assertAmqpShortString(
+            options.exchange,
+            'exchange',
+            MessagingValidationError,
+          );
+    const expirationMs =
+      options.expirationMs === undefined
+        ? undefined
+        : assertIntegerRange(
+            options.expirationMs,
+            'expirationMs',
+            MESSAGING_LIMITS.PUBLISH_TIMEOUT_MIN_MS,
+            MESSAGING_LIMITS.MAX_NODE_TIMER_MS,
+            MessagingValidationError,
+          );
 
     const maxAttempts = assertIntegerRange(
       options.maxAttempts ?? this.config.publishAttempts,
@@ -131,11 +219,13 @@ export class MessagingService {
 
       try {
         await this.connectionManager.publishOnce({
+          exchange,
           routingKey: normalizedRoutingKey,
           content: payloadBuffer,
           eventId: envelope.eventId,
           mandatory,
           persistent,
+          expirationMs,
           timeoutMs,
           correlationId,
           headers,
@@ -270,6 +360,30 @@ export class MessagingService {
       `Failed to publish event after ${maxAttempts} attempt(s): ${lastSummary}`,
       maxAttempts,
     );
+  }
+
+  async publishToDeadLetterQueue<TPayload = unknown>(
+    sourceQueue: string,
+    event: MessagingEvent<TPayload>,
+    options: Omit<PublishOptions, 'exchange' | 'mandatory'> = {},
+  ): Promise<void> {
+    const normalizedQueue = assertAmqpShortString(
+      sourceQueue,
+      'sourceQueue',
+      MessagingValidationError,
+    );
+    const dlxExchange = `${this.config.exchange}${MESSAGING_DEFAULTS.DLX_EXCHANGE_SUFFIX}`;
+    const dlqRoutingKey = assertAmqpShortString(
+      `${normalizedQueue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`,
+      'dead-letter routing key',
+      MessagingValidationError,
+    );
+
+    await this.publish(dlqRoutingKey, event, {
+      ...options,
+      exchange: dlxExchange,
+      mandatory: true,
+    });
   }
 
   async consume<TPayload = unknown>(
@@ -467,6 +581,9 @@ export class MessagingService {
           typeof message.properties.correlationId === 'string'
             ? message.properties.correlationId
             : undefined,
+        headers: this.isRecord(message.properties.headers)
+          ? { ...message.properties.headers }
+          : undefined,
       };
 
       try {

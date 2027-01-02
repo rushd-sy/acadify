@@ -119,14 +119,26 @@ interface ConsumerRegistration {
 }
 
 export interface RawPublishParams {
+  exchange?: string;
   routingKey: string;
   content: Buffer;
   eventId: string;
   mandatory: boolean;
   persistent: boolean;
+  expirationMs?: number;
   timeoutMs: number;
   correlationId?: string;
   headers?: Record<string, string | number | boolean>;
+}
+
+export interface RawQueueBindingParams {
+  queue: string;
+  routingKeys: string[];
+  durable: boolean;
+  queueType: QueueType;
+  deadLetter: boolean;
+  deliveryLimit?: number;
+  arguments?: Record<string, string | number>;
 }
 
 export interface RawConsumerParams {
@@ -160,6 +172,7 @@ export class RabbitMqConnectionManager
   private readonly inFlightDrainWaiters = new Set<() => void>();
   private readonly pendingRetryWaits = new Set<PendingRetryWait>();
   private readonly consumers = new Map<string, ConsumerRegistration>();
+  private readonly queueBindingWrappers = new Map<string, ChannelWrapper>();
   private readonly ownedDlqs = new Map<string, string>();
   private readonly retiringDlqs = new Map<string, string>();
   private readonly retiringWrappersByWrapper = new Map<
@@ -557,6 +570,7 @@ export class RabbitMqConnectionManager
       'Channel cleanup',
       async () => {
         await this.closeAllConsumerWrappers();
+        await this.closeAllQueueBindingWrappers();
         await this.closePendingClosingWrappers();
         await this.closePublisherWrapper();
       },
@@ -609,6 +623,7 @@ export class RabbitMqConnectionManager
     }
 
     this.consumers.clear();
+    this.queueBindingWrappers.clear();
     this.ownedDlqs.clear();
     this.retiringDlqs.clear();
     this.releaseAllRetiringWrappers();
@@ -684,6 +699,76 @@ export class RabbitMqConnectionManager
     );
   }
 
+  async registerQueueBinding(params: RawQueueBindingParams): Promise<void> {
+    if (!this.config.url || !this.connectionManager) {
+      throw new MessagingConfigurationError(
+        'Cannot register queue binding: RABBITMQ_URL is not configured',
+      );
+    }
+
+    if (this.isDraining || this.isShuttingDown) {
+      throw new MessagingConnectionError(
+        'Cannot register queue binding: RabbitMQ messaging is shutting down',
+      );
+    }
+
+    const existingWrapper = this.queueBindingWrappers.get(params.queue);
+    if (existingWrapper) {
+      this.queueBindingWrappers.delete(params.queue);
+      await this.closeWrapperBounded(
+        `topology:${params.queue}`,
+        existingWrapper,
+        MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
+      );
+    }
+
+    const wrapper = this.connectionManager.createChannel({
+      name: `acadify-topology:${params.queue}`,
+      confirm: false,
+      json: false,
+    });
+
+    wrapper.on('error', (err: unknown) => {
+      logSafeDiagnostic(this.logger, 'error', 'Queue topology channel error', {
+        config: this.config,
+        err,
+      });
+    });
+
+    wrapper.on('close', () => {
+      this.logger.debug(
+        `Queue topology channel wrapper closed (queue=${params.queue})`,
+      );
+    });
+
+    this.queueBindingWrappers.set(params.queue, wrapper);
+
+    void wrapper
+      .addSetup(async (channel: amqplib.Channel) => {
+        const isCurrent = (): boolean =>
+          !this.isDraining &&
+          !this.isShuttingDown &&
+          this.queueBindingWrappers.get(params.queue) === wrapper;
+
+        if (!isCurrent()) {
+          await this.abortStaleChannelSetup(channel);
+          return;
+        }
+
+        await this.provisionQueueTopology(channel, params, {
+          isSetupCurrent: isCurrent,
+        });
+      })
+      .catch((err: unknown) => {
+        logSafeDiagnostic(
+          this.logger,
+          'error',
+          `Failed to declare queue topology for "${params.queue}"`,
+          { config: this.config, err },
+        );
+      });
+  }
+
   async publishOnce(params: RawPublishParams): Promise<void> {
     if (!this.config.url) {
       throw new MessagingConfigurationError(
@@ -750,9 +835,11 @@ export class RabbitMqConnectionManager
         );
       }, params.timeoutMs);
 
+      const targetExchange = params.exchange ?? this.config.exchange;
+
       const pendingEntry: PendingPublish = {
         eventId: params.eventId,
-        exchange: this.config.exchange,
+        exchange: targetExchange,
         routingKey: params.routingKey,
         channel,
         channelState,
@@ -768,6 +855,9 @@ export class RabbitMqConnectionManager
       const publishOptions: amqplib.Options.Publish = {
         persistent: params.persistent,
         mandatory: params.mandatory,
+        ...(params.expirationMs !== undefined
+          ? { expiration: String(params.expirationMs) }
+          : {}),
         contentType: 'application/json',
         contentEncoding: 'utf-8',
         messageId: params.eventId,
@@ -781,7 +871,7 @@ export class RabbitMqConnectionManager
 
       try {
         const hasBufferSpace = channel.publish(
-          this.config.exchange,
+          targetExchange,
           params.routingKey,
           params.content,
           publishOptions,
@@ -1184,6 +1274,126 @@ export class RabbitMqConnectionManager
     return `${this.config.exchange}${MESSAGING_DEFAULTS.DLX_EXCHANGE_SUFFIX}`;
   }
 
+  private buildQueueTopologyArguments(params: {
+    queueType: QueueType;
+    deadLetter: boolean;
+    dlxExchange?: string;
+    dlqName?: string;
+    deliveryLimit?: number;
+    arguments?: Record<string, string | number>;
+  }): Record<string, string | number> {
+    const queueArguments: Record<string, string | number> = {
+      ...(params.arguments ?? {}),
+    };
+
+    if (params.queueType === 'quorum') {
+      queueArguments['x-queue-type'] = 'quorum';
+    }
+
+    if (params.deadLetter && params.dlxExchange && params.dlqName) {
+      queueArguments['x-dead-letter-exchange'] = params.dlxExchange;
+      queueArguments['x-dead-letter-routing-key'] = params.dlqName;
+      if (params.queueType === 'quorum') {
+        queueArguments['x-dead-letter-strategy'] = 'at-least-once';
+        queueArguments['x-overflow'] = 'reject-publish';
+        if (params.deliveryLimit !== undefined) {
+          queueArguments['x-delivery-limit'] = params.deliveryLimit;
+        }
+      }
+    }
+
+    return queueArguments;
+  }
+
+  private async provisionQueueTopology(
+    channel: amqplib.Channel,
+    params: RawQueueBindingParams & { dlqQueue?: string },
+    options?: {
+      isSetupCurrent?: () => boolean;
+      rejectDlqWithActiveConsumers?: boolean;
+    },
+  ): Promise<boolean> {
+    const isSetupCurrent = options?.isSetupCurrent ?? (() => true);
+
+    await channel.assertExchange(
+      this.config.exchange,
+      MESSAGING_DEFAULTS.EXCHANGE_TYPE,
+      { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+    );
+
+    if (!isSetupCurrent()) {
+      return false;
+    }
+
+    let dlxExchange: string | undefined;
+    let dlqName: string | undefined;
+
+    if (params.deadLetter) {
+      dlxExchange = this.getDlxExchangeName();
+      dlqName =
+        params.dlqQueue ?? `${params.queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`;
+
+      await channel.assertExchange(
+        dlxExchange,
+        MESSAGING_DEFAULTS.DLX_EXCHANGE_TYPE,
+        { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+      );
+
+      const dlqReply = await channel.assertQueue(dlqName, {
+        durable: true,
+        arguments: {
+          'x-queue-type': 'quorum',
+        },
+      });
+      if (options?.rejectDlqWithActiveConsumers && dlqReply.consumerCount > 0) {
+        throw new MessagingConsumerRegistrationError(
+          'Refusing to adopt existing dead-letter queue with active consumer(s)',
+        );
+      }
+      await channel.bindQueue(dlqName, dlxExchange, dlqName);
+    }
+
+    const queueArguments = this.buildQueueTopologyArguments({
+      queueType: params.queueType,
+      deadLetter: params.deadLetter,
+      dlxExchange,
+      dlqName,
+      deliveryLimit: params.deliveryLimit,
+      arguments: params.arguments,
+    });
+
+    await channel.assertQueue(params.queue, {
+      durable: params.durable,
+      ...(Object.keys(queueArguments).length > 0
+        ? { arguments: queueArguments }
+        : {}),
+    });
+
+    for (const routingKey of params.routingKeys) {
+      if (!isSetupCurrent()) {
+        return false;
+      }
+      await channel.bindQueue(params.queue, this.config.exchange, routingKey);
+    }
+
+    return isSetupCurrent();
+  }
+
+  private async closeAllQueueBindingWrappers(): Promise<void> {
+    const entries = Array.from(this.queueBindingWrappers.entries());
+    this.queueBindingWrappers.clear();
+
+    await Promise.all(
+      entries.map(([queue, wrapper]) =>
+        this.closeWrapperBounded(
+          `topology:${queue}`,
+          wrapper,
+          MESSAGING_DEFAULTS.CONSUMER_CLEANUP_TIMEOUT_MS,
+        ),
+      ),
+    );
+  }
+
   private async setupPublisherChannel(
     channel: amqplib.ConfirmChannel,
     ownerWrapper: ChannelWrapper,
@@ -1444,74 +1654,24 @@ export class RabbitMqConnectionManager
     registration: ConsumerRegistration,
     isSetupCurrent: () => boolean,
   ): Promise<boolean> {
-    await channel.assertExchange(
-      this.config.exchange,
-      MESSAGING_DEFAULTS.EXCHANGE_TYPE,
-      { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
+    const provisioned = await this.provisionQueueTopology(
+      channel,
+      {
+        queue: registration.queue,
+        routingKeys: registration.routingKeys,
+        durable: registration.durable,
+        queueType: registration.queueType,
+        deadLetter: registration.deadLetter,
+        dlqQueue: registration.dlqQueue ?? undefined,
+        deliveryLimit: registration.deliveryLimit,
+      },
+      {
+        isSetupCurrent,
+        rejectDlqWithActiveConsumers: true,
+      },
     );
 
-    if (!isSetupCurrent()) {
-      return false;
-    }
-
-    const sourceArguments: Record<string, string | number> = {};
-    if (registration.queueType === 'quorum') {
-      sourceArguments['x-queue-type'] = 'quorum';
-    }
-
-    if (registration.deadLetter) {
-      const dlxExchange = this.getDlxExchangeName();
-      const dlqName =
-        registration.dlqQueue ??
-        `${registration.queue}${MESSAGING_DEFAULTS.DLQ_SUFFIX}`;
-
-      await channel.assertExchange(
-        dlxExchange,
-        MESSAGING_DEFAULTS.DLX_EXCHANGE_TYPE,
-        { durable: MESSAGING_DEFAULTS.DURABLE_EXCHANGE },
-      );
-
-      const dlqReply = await channel.assertQueue(dlqName, {
-        durable: true,
-        arguments: {
-          'x-queue-type': 'quorum',
-        },
-      });
-      if (dlqReply.consumerCount > 0) {
-        throw new MessagingConsumerRegistrationError(
-          'Refusing to adopt existing dead-letter queue with active consumer(s)',
-        );
-      }
-      await channel.bindQueue(dlqName, dlxExchange, dlqName);
-
-      sourceArguments['x-dead-letter-exchange'] = dlxExchange;
-      sourceArguments['x-dead-letter-routing-key'] = dlqName;
-      if (registration.queueType === 'quorum') {
-        sourceArguments['x-dead-letter-strategy'] = 'at-least-once';
-        sourceArguments['x-overflow'] = 'reject-publish';
-        sourceArguments['x-delivery-limit'] = registration.deliveryLimit;
-      }
-    }
-
-    await channel.assertQueue(registration.queue, {
-      durable: registration.durable,
-      ...(Object.keys(sourceArguments).length > 0
-        ? { arguments: sourceArguments }
-        : {}),
-    });
-
-    for (const routingKey of registration.routingKeys) {
-      if (!isSetupCurrent()) {
-        return false;
-      }
-      await channel.bindQueue(
-        registration.queue,
-        this.config.exchange,
-        routingKey,
-      );
-    }
-
-    if (!isSetupCurrent()) {
+    if (!provisioned) {
       return false;
     }
 

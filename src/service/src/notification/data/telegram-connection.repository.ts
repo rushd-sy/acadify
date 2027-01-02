@@ -264,6 +264,26 @@ export class TelegramConnectionRepository {
     return record ? this.mapper.toDomain(record) : null;
   }
 
+  async findEnabledByUserIds(
+    userIds: number[],
+  ): Promise<TelegramConnectionDomain[]> {
+    const uniqueUserIds = Array.from(new Set(userIds));
+    if (uniqueUserIds.length === 0) {
+      return [];
+    }
+
+    const records = await this.prisma.telegramConnection.findMany({
+      where: {
+        userId: { in: uniqueUserIds },
+        archivedAt: null,
+        isEnabled: true,
+        user: { archivedAt: null },
+      },
+    });
+
+    return records.map((record) => this.mapper.toDomain(record));
+  }
+
   async updateEnabledPreference(
     userId: number,
     isEnabled: boolean,

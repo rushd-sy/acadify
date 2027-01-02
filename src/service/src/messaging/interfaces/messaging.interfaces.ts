@@ -6,8 +6,10 @@ export interface MessagingEvent<TPayload = unknown> {
 }
 
 export interface PublishOptions {
+  exchange?: string;
   mandatory?: boolean;
   persistent?: boolean;
+  expirationMs?: number;
   timeoutMs?: number;
   maxAttempts?: number;
   retryDelayMs?: number;
@@ -23,6 +25,7 @@ export interface MessageContext {
   consumerTag: string;
   messageId?: string;
   correlationId?: string;
+  headers?: Record<string, unknown>;
 }
 
 export type MessageHandler<TPayload = unknown> = (
@@ -78,6 +81,16 @@ export interface ConsumeOptions {
    */
   maxRegistrationAttempts?: number;
   validatePayload?: (payload: unknown) => boolean;
+}
+
+export interface QueueBindingOptions {
+  queue: string;
+  routingKeys: string[];
+  durable?: boolean;
+  queueType?: QueueType;
+  deadLetter?: boolean;
+  deliveryLimit?: number;
+  arguments?: Record<string, string | number>;
 }
 
 export interface ConsumerHandle {
