@@ -276,7 +276,7 @@ export function TeacherForm({
           {isPending ? (
             <Spinner className="text-black" />
           ) : (
-            t('common.actions.submit')
+            t(teacher ? 'common.actions.save' : 'common.actions.add')
           )}
         </Button>
       </DialogFooter>

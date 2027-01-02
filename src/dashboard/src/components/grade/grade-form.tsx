@@ -136,7 +136,7 @@ export function GradeForm({
           {isPending ? (
             <Spinner className="text-black" />
           ) : (
-            t('common.actions.submit')
+            t(grade ? 'common.actions.save' : 'common.actions.add')
           )}
         </Button>
       </DialogFooter>

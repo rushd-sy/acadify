@@ -24,7 +24,7 @@ export default function TeacherModal({
       open={open}
       onClose={onClose}
       title={t(
-        teacher ? 'forms.teacher.updateTitle' : 'forms.teacher.createTitle',
+        teacher ? 'forms.teacher.titleEdit' : 'forms.teacher.titleCreate',
       )}
       description={
         teacher

@@ -25,8 +25,8 @@ export default function CurriculumModal({
       onClose={onClose}
       title={t(
         curriculum
-          ? 'forms.curriculum.updateTitle'
-          : 'forms.curriculum.createTitle',
+          ? 'forms.curriculum.titleEdit'
+          : 'forms.curriculum.titleCreate',
       )}
       description={
         curriculum

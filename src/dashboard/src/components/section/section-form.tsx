@@ -265,7 +265,7 @@ export function SectionForm({
           {isPending ? (
             <Spinner className="text-black" />
           ) : (
-            t('common.actions.submit')
+            t(section ? 'common.actions.save' : 'common.actions.add')
           )}
         </Button>
       </DialogFooter>

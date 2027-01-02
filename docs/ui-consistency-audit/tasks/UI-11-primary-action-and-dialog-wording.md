@@ -7,6 +7,7 @@
 | Priority    | **P1** · rank #9 of 33 |
 | Depends on  | none                   |
 | Ships alone | Yes                    |
+| assign      | m0az                   |
 
 ## Brief
 

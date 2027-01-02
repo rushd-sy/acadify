@@ -23,9 +23,11 @@ export function RowActionsMenu({
   label,
   triggerClassName,
 }: RowActionsMenuProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dir = (i18n.resolvedLanguage ?? i18n.language) === 'ar' ? 'rtl' : 'ltr';
+
   return (
-    <DropdownMenuPrimitive.Root>
+    <DropdownMenuPrimitive.Root dir={dir}>
       <DropdownMenuPrimitive.Trigger asChild>
         <button
           type="button"

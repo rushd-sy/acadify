@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, Eye, Pencil, Trash2, X } from 'lucide-react';
 
 import EditFeedbackModal from '@/components/teacher-feedback/edit-feedback-modal';
 import { Avatar } from '@/components/ui/avatar';
@@ -38,10 +38,12 @@ function getDeleteFeedbackErrorMessage(
 
   return t('pages.feedback.failedDelete');
 }
+
 export default function TeacherFeedbackPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const [feedbackEntries, setFeedbackEntries] = useState<TeacherFeedbackDto[]>(
     [],
   );
@@ -231,12 +233,19 @@ export default function TeacherFeedbackPage() {
             items={[
               {
                 label: t('common.actions.viewDetails'),
+                icon: <Eye className="size-4 shrink-0" aria-hidden="true" />,
                 onSelect: () => navigate(`/teacher-feedback/${entry.id}`),
               },
               ...(user?.id === entry.generatedBy
                 ? [
                     {
                       label: t('common.actions.edit'),
+                      icon: (
+                        <Pencil
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      ),
                       onSelect: () => {
                         setSuccessMessage(null);
                         setFeedbackToEdit(entry);
@@ -244,6 +253,12 @@ export default function TeacherFeedbackPage() {
                     },
                     {
                       label: t('common.actions.delete'),
+                      icon: (
+                        <Trash2
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      ),
                       variant: 'destructive' as const,
                       onSelect: () => {
                         setSuccessMessage(null);
