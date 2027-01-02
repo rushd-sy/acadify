@@ -1,4 +1,3 @@
-import './SharedLayout.css';
 import { Navigate, Outlet } from 'react-router-dom';
 import LeftNavbar from './LeftNavbar';
 import UpperNavbar from './UpperNavbar';
@@ -22,17 +21,17 @@ export default function SharedLayout() {
   }
 
   return (
-    <div className="shared-layout">
-      <aside className="shared-layout__sidebar">
+    <div className="flex min-h-screen w-full bg-background">
+      <aside className="w-60 shrink-0 border-e border-sidebar-border bg-sidebar">
         <LeftNavbar />
       </aside>
 
-      <div className="shared-layout__main">
-        <header className="shared-layout__topbar">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="h-16 shrink-0 border-b border-border bg-background">
           <UpperNavbar />
         </header>
 
-        <main className="shared-layout__content">
+        <main className="min-w-0 flex-1 overflow-y-auto bg-card p-8">
           <Outlet />
         </main>
       </div>
