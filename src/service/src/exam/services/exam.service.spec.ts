@@ -2,6 +2,7 @@ jest.mock('amqp-connection-manager', () => ({ connect: jest.fn() }));
 
 import { NotFoundException } from '@nestjs/common';
 import type { SectionRepository } from '../../section/data/section.repository';
+import type { SectionRecipientQueryService } from '../../notification/data/section-recipient-query.service';
 import {
   NOTIFICATION_EVENT_TYPES,
   type NotificationEventPublisher,
@@ -20,6 +21,8 @@ describe('ExamService (event publishing)', () => {
   let examSectionMapper: jest.Mocked<ExamSectionMapper>;
   let sectionRepository: {
     findByIds: jest.Mock;
+  };
+  let sectionRecipientQuery: {
     findActiveRecipientUserIdsBySectionIds: jest.Mock;
   };
   let publishMock: jest.Mock<Promise<void>, [string, unknown]>;
@@ -62,6 +65,9 @@ describe('ExamService (event publishing)', () => {
 
     sectionRepository = {
       findByIds: jest.fn(),
+    };
+
+    sectionRecipientQuery = {
       findActiveRecipientUserIdsBySectionIds: jest.fn(),
     };
 
@@ -77,6 +83,7 @@ describe('ExamService (event publishing)', () => {
       examMapper,
       examSectionMapper,
       sectionRepository as unknown as SectionRepository,
+      sectionRecipientQuery as unknown as SectionRecipientQueryService,
       publisher,
     );
   });
@@ -106,7 +113,7 @@ describe('ExamService (event publishing)', () => {
     });
 
     examRepository.findByIdWithSections.mockResolvedValue(exam);
-    sectionRepository.findActiveRecipientUserIdsBySectionIds.mockImplementation(
+    sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds.mockImplementation(
       () => {
         callOrder.push('snapshotRecipients');
         return Promise.resolve([101, 102, 201]);
@@ -129,7 +136,7 @@ describe('ExamService (event publishing)', () => {
       'publishExamDeleted',
     ]);
     expect(
-      sectionRepository.findActiveRecipientUserIdsBySectionIds,
+      sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds,
     ).toHaveBeenCalledWith([10], 7);
     expect(publishMock).toHaveBeenCalledWith(
       NOTIFICATION_EVENT_TYPES.EXAM_DELETED,
@@ -322,9 +329,9 @@ describe('ExamService (event publishing)', () => {
     });
 
     examRepository.findById.mockResolvedValue(exam);
-    sectionRepository.findActiveRecipientUserIdsBySectionIds.mockResolvedValue([
-      101, 201,
-    ]);
+    sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds.mockResolvedValue(
+      [101, 201],
+    );
     examRepository.removeSectionFromExam.mockResolvedValue(true);
 
     await service.removeSectionFromExam(5, 10, 99);
@@ -357,9 +364,9 @@ describe('ExamService (event publishing)', () => {
     });
 
     examRepository.findById.mockResolvedValue(exam);
-    sectionRepository.findActiveRecipientUserIdsBySectionIds.mockResolvedValue([
-      101,
-    ]);
+    sectionRecipientQuery.findActiveRecipientUserIdsBySectionIds.mockResolvedValue(
+      [101],
+    );
     examRepository.removeSectionFromExam.mockResolvedValue(false);
 
     await expect(service.removeSectionFromExam(5, 10, 99)).rejects.toThrow(

@@ -80,6 +80,16 @@ export interface ConsumeOptions {
   validatePayload?: (payload: unknown) => boolean;
 }
 
+export interface QueueBindingOptions {
+  queue: string;
+  routingKeys: string[];
+  durable?: boolean;
+  queueType?: QueueType;
+  deadLetter?: boolean;
+  deliveryLimit?: number;
+  arguments?: Record<string, string | number>;
+}
+
 export interface ConsumerHandle {
   queue: string;
   cancel: () => Promise<void>;
