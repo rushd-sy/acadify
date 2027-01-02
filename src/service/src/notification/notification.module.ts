@@ -5,10 +5,16 @@ import { TelegramModule } from '../telegram';
 import { NotificationController } from './api/notification.controller';
 import { TelegramWebhookController } from './api/telegram-webhook.controller';
 import { NotificationRepository } from './data/notification.repository';
+import { SectionRecipientQueryService } from './data/section-recipient-query.service';
 import { TelegramConnectionRepository } from './data/telegram-connection.repository';
 import { NotificationEventPublisher } from './events';
 import { NotificationMapper } from './mappers/notification.mapper';
 import { TelegramConnectionMapper } from './mappers/telegram-connection.mapper';
+import {
+  NotificationEventProcessor,
+  NotificationRecipientResolver,
+  NotificationTemplateBuilder,
+} from './processing';
 import { NotificationService } from './services/notification.service';
 import { TelegramLinkingService } from './services/telegram-linking.service';
 
@@ -18,12 +24,21 @@ import { TelegramLinkingService } from './services/telegram-linking.service';
   providers: [
     NotificationService,
     NotificationRepository,
+    SectionRecipientQueryService,
     NotificationMapper,
     NotificationEventPublisher,
+    NotificationRecipientResolver,
+    NotificationTemplateBuilder,
+    NotificationEventProcessor,
     TelegramLinkingService,
     TelegramConnectionRepository,
     TelegramConnectionMapper,
   ],
-  exports: [NotificationService, NotificationEventPublisher],
+  exports: [
+    NotificationService,
+    NotificationEventPublisher,
+    NotificationEventProcessor,
+    SectionRecipientQueryService,
+  ],
 })
 export class NotificationModule {}

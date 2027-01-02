@@ -25,6 +25,11 @@ export interface TelegramStatusUpdateDetails {
   error?: string | null;
 }
 
+export interface CreateOrFindNotificationResult {
+  notification: NotificationDomain;
+  created: boolean;
+}
+
 @Injectable()
 export class NotificationRepository {
   constructor(
@@ -76,6 +81,38 @@ export class NotificationRepository {
           throw new NotificationRecipientNotFoundError(notification.userId);
         }
       }
+      throw error;
+    }
+  }
+
+  async createOrFindByUserIdAndEventKey(
+    notification: NotificationDomain,
+  ): Promise<CreateOrFindNotificationResult> {
+    try {
+      const created = await this.create(notification);
+      return {
+        notification: created,
+        created: true,
+      };
+    } catch (error) {
+      if (error instanceof DuplicateNotificationError) {
+        const existing = await this.prisma.notification.findUnique({
+          where: {
+            userId_eventKey: {
+              userId: notification.userId,
+              eventKey: notification.eventKey,
+            },
+          },
+        });
+
+        if (existing) {
+          return {
+            notification: this.mapper.toDomain(existing),
+            created: false,
+          };
+        }
+      }
+
       throw error;
     }
   }
