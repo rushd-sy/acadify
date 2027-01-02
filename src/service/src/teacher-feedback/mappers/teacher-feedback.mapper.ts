@@ -22,6 +22,12 @@ export const teacherFeedbackInclude = {
       firstName: true,
       lastName: true,
       email: true,
+      teacher: {
+        select: {
+          userId: true,
+          archivedAt: true,
+        },
+      },
     },
   },
   curriculum: {
@@ -55,6 +61,9 @@ export class TeacherFeedbackMapper {
         firstName: feedback.generatedByUser.firstName,
         lastName: feedback.generatedByUser.lastName,
         email: feedback.generatedByUser.email,
+        isTeacher:
+          feedback.generatedByUser.teacher !== null &&
+          feedback.generatedByUser.teacher.archivedAt === null,
       },
       createdBy: feedback.createdBy,
       createdAt: feedback.createdAt,
@@ -98,6 +107,7 @@ export class TeacherFeedbackMapper {
         firstName: feedbackDomain.generatedByUser.firstName,
         lastName: feedbackDomain.generatedByUser.lastName,
         email: feedbackDomain.generatedByUser.email,
+        isTeacher: feedbackDomain.generatedByUser.isTeacher,
       },
     };
   }

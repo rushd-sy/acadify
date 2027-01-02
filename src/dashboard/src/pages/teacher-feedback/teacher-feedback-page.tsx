@@ -1,6 +1,8 @@
+
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { CheckCircle2, Pencil, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Eye, Pencil, Trash2, X } from 'lucide-react';
 
 import EditFeedbackModal from '@/components/teacher-feedback/edit-feedback-modal';
 import { Avatar } from '@/components/ui/avatar';
@@ -37,9 +39,12 @@ function getDeleteFeedbackErrorMessage(
 
   return t('pages.feedback.failedDelete');
 }
+
 export default function TeacherFeedbackPage() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const { user } = useAuth();
+
   const [feedbackEntries, setFeedbackEntries] = useState<TeacherFeedbackDto[]>(
     [],
   );
@@ -123,9 +128,6 @@ export default function TeacherFeedbackPage() {
     );
   };
 
-  const hasOwnedFeedback = feedbackEntries.some(
-    (entry) => user?.id === entry.generatedBy,
-  );
   const columns: DataTableColumn<TeacherFeedbackDto>[] = [
     {
       id: 'student',
@@ -175,6 +177,7 @@ export default function TeacherFeedbackPage() {
       header: t('common.fields.summary'),
       accessorKey: 'summary',
       className: 'max-w-md whitespace-normal break-words text-sm',
+      cell: (entry) => <p className="line-clamp-2">{entry.summary}</p>,
     },
     {
       id: 'createdAt',
@@ -222,47 +225,52 @@ export default function TeacherFeedbackPage() {
         rowKey="id"
         isLoading={isLoading}
         loadingMessage={t('pages.feedback.loading')}
-        actions={
-          hasOwnedFeedback
-            ? (entry) =>
-                user?.id === entry.generatedBy ? (
-                  <RowActionsMenu
-                    label={t('common.messages.actionsFor', {
-                      name: `${entry.student.firstName} ${entry.student.lastName}`,
-                    })}
-                    items={[
-                      {
-                        label: t('common.actions.edit'),
-                        icon: (
-                          <Pencil
-                            className="size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ),
-                        onSelect: () => {
-                          setSuccessMessage(null);
-                          setFeedbackToEdit(entry);
-                        },
+        onRowClick={(entry) => navigate(`/teacher-feedback/${entry.id}`)}
+        actions={(entry) => (
+          <RowActionsMenu
+            label={t('common.messages.actionsFor', {
+              name: `${entry.student.firstName} ${entry.student.lastName}`,
+            })}
+            items={[
+              {
+                label: t('common.actions.viewDetails'),
+                icon: <Eye className="size-4 shrink-0" aria-hidden="true" />,
+                onSelect: () => navigate(`/teacher-feedback/${entry.id}`),
+              },
+              ...(user?.id === entry.generatedBy
+                ? [
+                    {
+                      label: t('common.actions.edit'),
+                      icon: (
+                        <Pencil
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      ),
+                      onSelect: () => {
+                        setSuccessMessage(null);
+                        setFeedbackToEdit(entry);
                       },
-                      {
-                        label: t('common.actions.delete'),
-                        icon: (
-                          <Trash2
-                            className="size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ),
-                        variant: 'destructive',
-                        onSelect: () => {
-                          setSuccessMessage(null);
-                          openDeleteModal(entry);
-                        },
+                    },
+                    {
+                      label: t('common.actions.delete'),
+                      icon: (
+                        <Trash2
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      ),
+                      variant: 'destructive' as const,
+                      onSelect: () => {
+                        setSuccessMessage(null);
+                        openDeleteModal(entry);
                       },
-                    ]}
-                  />
-                ) : null
-            : undefined
-        }
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
         error={
           fetchError ? (
             <div className="flex flex-col items-center justify-center gap-3 py-6">

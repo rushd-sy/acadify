@@ -272,6 +272,26 @@ export class ExampleConsumer implements OnModuleInit, OnModuleDestroy {
 
 ---
 
+## One-Time Reminder Scheduler
+
+The backend includes `ReminderModule` (`src/reminder`) to schedule, poll, dispatch, and track one-time reminders (`PENDING` -> `PROCESSING` -> `COMPLETED` / `FAILED`).
+
+### Environment Variables
+
+Configure these variables in `src/service/.env` (see `src/service/.env.example`):
+
+| Variable                         | Required | Default  | Accepted Range / Format                                                                           |
+| -------------------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `REMINDER_SCHEDULER_ENABLED`     | No       | `true`   | `"true"` or `"false"`. Disables automatic background polling when set to `"false"`.               |
+| `REMINDER_POLL_INTERVAL_MS`      | No       | `10000`  | Safe integer `100–2147483647` ms between polling cycles.                                          |
+| `REMINDER_BATCH_SIZE`            | No       | `50`     | Safe integer `1–500` reminders claimed per polling cycle.                                         |
+| `REMINDER_PROCESSING_TIMEOUT_MS` | No       | `300000` | Safe integer `1000–2147483647` ms before a stuck `PROCESSING` reminder becomes reclaimable again. |
+| `REMINDER_MAX_ATTEMPTS`          | No       | `3`      | Safe integer `1–20` total execution attempts before marking a reminder `FAILED` permanently.      |
+
+> **At-least-once execution:** Reminders stuck in `PROCESSING` longer than `REMINDER_PROCESSING_TIMEOUT_MS` can be reclaimed and executed again (up to `REMINDER_MAX_ATTEMPTS`), and handler errors retry until `REMINDER_MAX_ATTEMPTS` is reached. Reminder handlers should therefore be idempotent.
+
+---
+
 ## Notes
 
 This service is part of a monorepo managed with pnpm workspaces.
